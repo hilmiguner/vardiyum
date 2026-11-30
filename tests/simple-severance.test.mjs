@@ -68,7 +68,11 @@ test('partial year uses actual anniversary interval and rounds once', () => {
 test('minimum service requires a full anniversary', () => {
   const source = {
     ...profile,
-    employment: { ...profile.employment, startedOn: '2025-07-01', leaveBalanceAsOf: '2025-07-01' },
+    employment: {
+      ...profile.employment,
+      startedOn: '2025-07-01',
+      leaveBalanceAsOf: '2025-07-01',
+    },
     rates: [{ ...rate, effectiveFrom: '2025-07-01' }],
   };
   assert.equal(estimate({ asOf: '2026-06-30' }, source).reason, 'under_one_year');
@@ -94,7 +98,10 @@ test('dated raises apply on their effective date only', () => {
     rates: [rate, { ...rate, effectiveFrom: '2026-07-01', grossMinorUnits: 5_000_000 }],
   };
   assert.equal(estimate({}, source).grossMinorUnits, 55_000_000);
-  assert.equal(estimate({ asOf: '2026-06-30' }, source).dressedMonthlyGrossMinorUnits, 4_500_000);
+  assert.equal(
+    estimate({ asOf: '2026-06-30' }, source).dressedMonthlyGrossMinorUnits,
+    4_500_000,
+  );
 });
 
 test('hourly rate requires confirmed paid monthly minutes', () => {
@@ -121,5 +128,8 @@ test('invalid inputs and monetary overflow fail closed', () => {
   assert.throws(() => estimate({ compensationDaysPerYear: 29 }), /INVALID_SEVERANCE_DAYS/);
   assert.throws(() => estimate({ asOf: '2026-02-30' }), /INVALID_DATE/);
   assert.throws(() => estimate({ asOf: '2015-01-01' }), /SEVERANCE_BEFORE_EMPLOYMENT/);
-  assert.throws(() => estimate({ monthlyBenefitsMinorUnits: 1_000_000_000_000 }), /SEVERANCE_OVERFLOW/);
+  assert.throws(
+    () => estimate({ monthlyBenefitsMinorUnits: 1_000_000_000_000 }),
+    /SEVERANCE_OVERFLOW/,
+  );
 });
