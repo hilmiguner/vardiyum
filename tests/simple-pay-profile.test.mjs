@@ -115,7 +115,10 @@ test('duplicate or backdated wage revision cannot overwrite earlier rate', () =>
 });
 
 test('invalid or missing initial wage history fails closed', () => {
-  assert.throws(() => validateSimplePayProfile({ ...profile, rates: [] }), /SIMPLE_PAY_RATE_REQUIRED/);
+  assert.throws(
+    () => validateSimplePayProfile({ ...profile, rates: [] }),
+    /SIMPLE_PAY_RATE_REQUIRED/,
+  );
   assert.throws(
     () =>
       validateSimplePayProfile({
@@ -152,7 +155,9 @@ test('valid civil dates and coherent employment/leave opening dates are required
   assert.throws(() => validateSimpleEmployment({ ...employment, birthDate: '1976-02-30' }));
   assert.throws(() => validateSimpleEmployment({ ...employment, birthDate: '2020-01-01' }));
   assert.throws(() => validateSimpleEmployment({ ...employment, startedOn: '2026-12-01' }));
-  assert.throws(() => validateSimpleEmployment({ ...employment, remainingAnnualLeaveDays: -1 }));
+  assert.throws(() =>
+    validateSimpleEmployment({ ...employment, remainingAnnualLeaveDays: -1 }),
+  );
   assert.throws(() => validateSimpleEmployment({ ...employment, annualLeaveDaysOverride: 0 }));
 });
 
