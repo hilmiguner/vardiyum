@@ -17,7 +17,11 @@ import {
   validateSimplePayProfile,
   type SimplePayProfile,
 } from './simple-pay-profile.ts';
-import { estimateSimpleSeverance, type SeveranceEstimate, type SeveranceInput } from './simple-severance.ts';
+import {
+  estimateSimpleSeverance,
+  type SeveranceEstimate,
+  type SeveranceInput,
+} from './simple-severance.ts';
 import { calendarOrdinal } from './shift-engine.ts';
 
 export interface SimpleEarningsInputs {
@@ -99,10 +103,15 @@ export function estimateSimpleEarningsPeriod(
     input.deductionPolicy,
   );
 
-  if (profile.employment.startedOn > bounds.startDate) return block('partial_employment_period');
+  if (profile.employment.startedOn > bounds.startDate)
+    return block('partial_employment_period');
   const rate = simplePayRateOn(profile, bounds.startDate);
   if (!rate) return block('missing_rate');
-  if (profile.rates.some((row) => row.effectiveFrom > bounds.startDate && inPeriod(row.effectiveFrom)))
+  if (
+    profile.rates.some(
+      (row) => row.effectiveFrom > bounds.startDate && inPeriod(row.effectiveFrom),
+    )
+  )
     return block('rate_transition');
 
   const base = estimateSimpleMonthlyBase(rate);
@@ -112,7 +121,9 @@ export function estimateSimpleEarningsPeriod(
 
   // Leave currently represents a whole charged civil day. An overtime entry
   // on the same day requires review rather than assuming independent hours.
-  const leaveDates = new Set(input.leave.filter((row) => inPeriod(row.date)).map((row) => row.date));
+  const leaveDates = new Set(
+    input.leave.filter((row) => inPeriod(row.date)).map((row) => row.date),
+  );
   if (input.overtime.some((row) => leaveDates.has(row.date)))
     return block('leave_overtime_conflict');
 
@@ -126,7 +137,10 @@ export function estimateSimpleEarningsPeriod(
   )
     return block('deduction_exceeds_base');
 
-  const net = BigInt(base.netMinorUnits) + BigInt(overtime.total.netMinorUnits) - BigInt(deduction.netMinorUnits);
+  const net =
+    BigInt(base.netMinorUnits) +
+    BigInt(overtime.total.netMinorUnits) -
+    BigInt(deduction.netMinorUnits);
   const gross =
     BigInt(base.grossMinorUnits) +
     BigInt(overtime.total.grossMinorUnits) -
@@ -163,7 +177,11 @@ export function estimateSimpleDashboard(
   const profile = validateSimplePayProfile(input.profile);
   if (asOf < profile.employment.startedOn) throw new Error('DASHBOARD_BEFORE_EMPLOYMENT');
   const currentPeriod = payPeriodForDate(asOf, startDay);
-  const earnings = estimateSimpleEarningsPeriod(input, selectedPeriodKey ?? currentPeriod, startDay);
+  const earnings = estimateSimpleEarningsPeriod(
+    input,
+    selectedPeriodKey ?? currentPeriod,
+    startDay,
+  );
   const annualLeave = estimateAnnualLeaveBalance(
     profile.employment,
     input.leave,
@@ -172,7 +190,9 @@ export function estimateSimpleDashboard(
   );
   // A recorded unpaid absence might interrupt qualifying service. Do not
   // silently count it as continuous service even if the initial setup did.
-  const unpaidServiceReview = input.leave.some((row) => row.kind === 'unpaid' && row.date <= asOf);
+  const unpaidServiceReview = input.leave.some(
+    (row) => row.kind === 'unpaid' && row.date <= asOf,
+  );
   const severance = estimateSimpleSeverance(profile, {
     ...severanceInput,
     asOf,

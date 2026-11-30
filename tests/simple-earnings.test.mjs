@@ -73,7 +73,10 @@ test('base plus two overtime types minus unpaid leave exactly once', () => {
   });
   assert.deepEqual(result.extra, { netMinorUnits: 240_000, grossMinorUnits: 360_000 });
   assert.deepEqual(result.holiday, { netMinorUnits: 160_000, grossMinorUnits: 240_000 });
-  assert.deepEqual(result.unpaidDeduction, { netMinorUnits: 160_000, grossMinorUnits: 240_000 });
+  assert.deepEqual(result.unpaidDeduction, {
+    netMinorUnits: 160_000,
+    grossMinorUnits: 240_000,
+  });
   assert.deepEqual(result.total, { netMinorUnits: 4_740_000, grossMinorUnits: 7_110_000 });
 });
 
@@ -181,13 +184,10 @@ test('dashboard uses current civil period and keeps severance outside earnings',
 });
 
 test('unknown leave service or severance benefits never hide valid wage estimate', () => {
-  const report = estimateSimpleDashboard(
-    input,
-    '2026-07-25',
-    1,
-    false,
-    { ...severance, monthlyBenefitsMinorUnits: null },
-  );
+  const report = estimateSimpleDashboard(input, '2026-07-25', 1, false, {
+    ...severance,
+    monthlyBenefitsMinorUnits: null,
+  });
   assert.equal(report.earnings.status, 'estimated');
   assert.equal(report.annualLeave.reason, 'service_history');
   assert.equal(report.severance.reason, 'benefits');
