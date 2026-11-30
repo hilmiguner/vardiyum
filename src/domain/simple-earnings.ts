@@ -1,0 +1,183 @@
+import { customPayPeriodBounds, payPeriodForDate } from './pay-period.ts';
+import {
+  estimateAnnualLeaveBalance,
+  estimateSimpleLeaveDeduction,
+  type AnnualLeaveBalance,
+  type SimpleLeaveEntry,
+} from './simple-leave.ts';
+import {
+  estimateSimpleOvertime,
+  type HolidayPayPolicy,
+  type SimpleOvertimeAmount,
+  type SimpleOvertimeEntry,
+} from './simple-overtime.ts';
+import {
+  estimateSimpleMonthlyBase,
+  simplePayRateOn,
+  validateSimplePayProfile,
+  type SimplePayProfile,
+} from './simple-pay-profile.ts';
+import { estimateSimpleSeverance, type SeveranceEstimate, type SeveranceInput } from './simple-severance.ts';
+import { calendarOrdinal } from './shift-engine.ts';
+
+export interface SimpleEarningsInputs {
+  readonly profile: SimplePayProfile;
+  readonly overtime: readonly SimpleOvertimeEntry[];
+  readonly leave: readonly SimpleLeaveEntry[];
+  readonly holidayPolicy: HolidayPayPolicy | null;
+  readonly deductionPolicy: 'confirmed_paid_minutes' | null;
+}
+
+type BlockReason =
+  | 'partial_employment_period'
+  | 'missing_rate'
+  | 'rate_transition'
+  | 'missing_paid_hours'
+  | 'holiday_policy'
+  | 'deduction_policy'
+  | 'leave_overtime_conflict'
+  | 'deduction_exceeds_base'
+  | 'amount_out_of_range';
+
+export type SimpleEarningsReport =
+  | { status: 'blocked'; reason: BlockReason; periodKey: string; startDay: number }
+  | {
+      status: 'estimated';
+      periodKey: string;
+      startDay: number;
+      basis: 'full_period_known_rates_not_payroll';
+      currency: 'TRY';
+      base: SimpleOvertimeAmount;
+      extra: SimpleOvertimeAmount;
+      holiday: SimpleOvertimeAmount;
+      unpaidDeduction: SimpleOvertimeAmount;
+      total: SimpleOvertimeAmount;
+    };
+
+export interface SimpleDashboardReport {
+  readonly asOf: string;
+  readonly earnings: SimpleEarningsReport;
+  readonly annualLeave: AnnualLeaveBalance;
+  readonly severance: SeveranceEstimate;
+}
+
+const MAX_MONEY = 1_000_000_000_000n;
+
+/**
+ * Full agreed period estimate, with explicitly entered period records only.
+ * No legacy work, statutory tax calculation, automatic proration or severance.
+ * Mid-period salary changes and partial employment require a separately
+ * confirmed period base (not implemented by this full-period estimator).
+ */
+export function estimateSimpleEarningsPeriod(
+  input: SimpleEarningsInputs,
+  periodKey: string,
+  startDay: number,
+): SimpleEarningsReport {
+  const profile = validateSimplePayProfile(input.profile);
+  const bounds = customPayPeriodBounds(periodKey, startDay);
+  const block = (reason: BlockReason): SimpleEarningsReport => ({
+    status: 'blocked',
+    reason,
+    periodKey,
+    startDay,
+  });
+  const inPeriod = (date: string) => date >= bounds.startDate && date < bounds.endExclusiveDate;
+
+  const overtime = estimateSimpleOvertime(
+    profile,
+    periodKey,
+    startDay,
+    input.overtime,
+    input.holidayPolicy,
+  );
+  const deduction = estimateSimpleLeaveDeduction(
+    profile,
+    periodKey,
+    startDay,
+    input.leave,
+    input.deductionPolicy,
+  );
+
+  if (profile.employment.startedOn > bounds.startDate) return block('partial_employment_period');
+  const rate = simplePayRateOn(profile, bounds.startDate);
+  if (!rate) return block('missing_rate');
+  if (profile.rates.some((row) => row.effectiveFrom > bounds.startDate && inPeriod(row.effectiveFrom)))
+    return block('rate_transition');
+
+  const base = estimateSimpleMonthlyBase(rate);
+  if (base.status !== 'estimated') return block('missing_paid_hours');
+  if (overtime.status !== 'estimated') return block(overtime.reason);
+  if (deduction.status !== 'estimated') return block(deduction.reason);
+
+  // Leave currently represents a whole charged civil day. An overtime entry
+  // on the same day requires review rather than assuming independent hours.
+  const leaveDates = new Set(input.leave.filter((row) => inPeriod(row.date)).map((row) => row.date));
+  if (input.overtime.some((row) => leaveDates.has(row.date)))
+    return block('leave_overtime_conflict');
+
+  const unpaidMinutes = input.leave
+    .filter((row) => inPeriod(row.date) && row.kind === 'unpaid')
+    .reduce((sum, row) => sum + row.unpaidMinutes!, 0);
+  if (
+    (rate.paidMonthlyMinutes !== null && unpaidMinutes > rate.paidMonthlyMinutes) ||
+    deduction.netMinorUnits > base.netMinorUnits ||
+    deduction.grossMinorUnits > base.grossMinorUnits
+  )
+    return block('deduction_exceeds_base');
+
+  const net = BigInt(base.netMinorUnits) + BigInt(overtime.total.netMinorUnits) - BigInt(deduction.netMinorUnits);
+  const gross =
+    BigInt(base.grossMinorUnits) +
+    BigInt(overtime.total.grossMinorUnits) -
+    BigInt(deduction.grossMinorUnits);
+  if (net < 0n || gross < net || gross > MAX_MONEY) return block('amount_out_of_range');
+
+  return {
+    status: 'estimated',
+    periodKey,
+    startDay,
+    basis: 'full_period_known_rates_not_payroll',
+    currency: 'TRY',
+    base: { netMinorUnits: base.netMinorUnits, grossMinorUnits: base.grossMinorUnits },
+    extra: overtime.extra,
+    holiday: overtime.holiday,
+    unpaidDeduction: {
+      netMinorUnits: deduction.netMinorUnits,
+      grossMinorUnits: deduction.grossMinorUnits,
+    },
+    total: { netMinorUnits: Number(net), grossMinorUnits: Number(gross) },
+  };
+}
+
+/** Shared read-only source for the future Today and Earnings views. */
+export function estimateSimpleDashboard(
+  input: SimpleEarningsInputs,
+  asOf: string,
+  startDay: number,
+  qualifyingLeaveServiceConfirmed: boolean,
+  severanceInput: Omit<SeveranceInput, 'asOf'>,
+  selectedPeriodKey?: string,
+): SimpleDashboardReport {
+  calendarOrdinal(asOf);
+  const profile = validateSimplePayProfile(input.profile);
+  if (asOf < profile.employment.startedOn) throw new Error('DASHBOARD_BEFORE_EMPLOYMENT');
+  const currentPeriod = payPeriodForDate(asOf, startDay);
+  const earnings = estimateSimpleEarningsPeriod(input, selectedPeriodKey ?? currentPeriod, startDay);
+  const annualLeave = estimateAnnualLeaveBalance(
+    profile.employment,
+    input.leave,
+    asOf,
+    qualifyingLeaveServiceConfirmed,
+  );
+  // A recorded unpaid absence might interrupt qualifying service. Do not
+  // silently count it as continuous service even if the initial setup did.
+  const unpaidServiceReview = input.leave.some((row) => row.kind === 'unpaid' && row.date <= asOf);
+  const severance = estimateSimpleSeverance(profile, {
+    ...severanceInput,
+    asOf,
+    qualifyingServiceConfirmed:
+      severanceInput.qualifyingServiceConfirmed === true && !unpaidServiceReview,
+  });
+  return { asOf, earnings, annualLeave, severance };
+}
