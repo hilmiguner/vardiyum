@@ -21,7 +21,10 @@ export interface SimpleLeaveEntry {
 }
 
 export type AnnualLeaveBalance =
-  | { status: 'blocked'; reason: 'service_history' | 'before_opening_balance' | 'insufficient_days' }
+  | {
+      status: 'blocked';
+      reason: 'service_history' | 'before_opening_balance' | 'insufficient_days';
+    }
   | {
       status: 'estimated';
       openingDays: number;
@@ -64,8 +67,7 @@ function validateEntries(
   const dates = new Set<string>();
   return entries.map((entry) => {
     checkDate(entry.date);
-    if (!ID.test(entry.id) || typeof entry.id !== 'string')
-      throw new Error('INVALID_LEAVE_ID');
+    if (!ID.test(entry.id) || typeof entry.id !== 'string') throw new Error('INVALID_LEAVE_ID');
     if (entry.date < employment.startedOn) throw new Error('LEAVE_BEFORE_EMPLOYMENT');
     if (ids.has(entry.id) || dates.has(entry.date)) throw new Error('DUPLICATE_LEAVE');
     ids.add(entry.id);
@@ -88,7 +90,11 @@ function validateEntries(
 }
 
 /** Turkey general-worker estimate. Special categories need a confirmed override. */
-export function annualEntitlementDays(serviceYears: number, age: number, override: number | null) {
+export function annualEntitlementDays(
+  serviceYears: number,
+  age: number,
+  override: number | null,
+) {
   if (
     !Number.isSafeInteger(serviceYears) ||
     serviceYears < 1 ||
@@ -120,8 +126,7 @@ export function estimateAnnualLeaveBalance(
   if (
     continuousQualifyingServiceConfirmed !== true ||
     rows.some(
-      (row) =>
-        row.kind === 'unpaid' && row.date > checked.leaveBalanceAsOf && row.date <= asOf,
+      (row) => row.kind === 'unpaid' && row.date > checked.leaveBalanceAsOf && row.date <= asOf,
     )
   )
     return { status: 'blocked', reason: 'service_history' };
@@ -188,7 +193,11 @@ export function estimateSimpleLeaveDeduction(
   const rows = validateEntries(checked.employment, entries);
   const groups = new Map<string, { rate: SimplePayRate; minutes: number }>();
   for (const row of rows) {
-    if (row.kind !== 'unpaid' || row.date < bounds.startDate || row.date >= bounds.endExclusiveDate)
+    if (
+      row.kind !== 'unpaid' ||
+      row.date < bounds.startDate ||
+      row.date >= bounds.endExclusiveDate
+    )
       continue;
     if (deductionPolicy === null) return { status: 'blocked', reason: 'deduction_policy' };
     const rate = simplePayRateOn(checked, row.date);

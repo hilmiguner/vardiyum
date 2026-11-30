@@ -116,7 +116,10 @@ test('unknown service and unpaid absence block accrual rather than invent servic
 
 test('later accrual cannot retrospectively cover an unsupported negative balance', () => {
   const source = { ...employment, remainingAnnualLeaveDays: 0 };
-  assert.equal(balance([leave('a', '2026-06-14')], '2026-06-15', source).reason, 'insufficient_days');
+  assert.equal(
+    balance([leave('a', '2026-06-14')], '2026-06-15', source).reason,
+    'insufficient_days',
+  );
 });
 
 test('unpaid deductions use confirmed monthly minutes and exact known net/gross', () => {
@@ -142,7 +145,12 @@ test('hourly deduction uses the dated rate and exact custom period boundaries', 
     ...profile,
     rates: [
       hourly,
-      { ...hourly, effectiveFrom: '2026-07-01', netMinorUnits: 24_000, grossMinorUnits: 36_000 },
+      {
+        ...hourly,
+        effectiveFrom: '2026-07-01',
+        netMinorUnits: 24_000,
+        grossMinorUnits: 36_000,
+      },
     ],
   };
   const rows = [
@@ -151,7 +159,13 @@ test('hourly deduction uses the dated rate and exact custom period boundaries', 
     leave('c', '2026-07-25', 'unpaid', 60),
     leave('d', '2026-07-26', 'unpaid', 60),
   ];
-  const result = estimateSimpleLeaveDeduction(source, '2026-06', 26, rows, 'confirmed_paid_minutes');
+  const result = estimateSimpleLeaveDeduction(
+    source,
+    '2026-06',
+    26,
+    rows,
+    'confirmed_paid_minutes',
+  );
   assert.equal(result.netMinorUnits, 44_000);
   assert.equal(result.grossMinorUnits, 66_000);
 });
@@ -170,6 +184,12 @@ test('invalid dates, duplicate days or ids and contradictory paid minutes are re
   assert.throws(() => balance([a, leave('b', a.date, 'paid_other')]), /DUPLICATE_LEAVE/);
   assert.throws(() => balance([leave('a', '2026-06-31')]), /INVALID_DATE/);
   assert.throws(() => balance([leave('a', '2019-06-01')]), /LEAVE_BEFORE_EMPLOYMENT/);
-  assert.throws(() => deduction([leave('a', '2026-06-01', 'unpaid', 0)]), /INVALID_UNPAID_MINUTES/);
-  assert.throws(() => deduction([leave('a', '2026-06-01', 'annual', 60)]), /PAID_LEAVE_CANNOT_DEDUCT/);
+  assert.throws(
+    () => deduction([leave('a', '2026-06-01', 'unpaid', 0)]),
+    /INVALID_UNPAID_MINUTES/,
+  );
+  assert.throws(
+    () => deduction([leave('a', '2026-06-01', 'annual', 60)]),
+    /PAID_LEAVE_CANNOT_DEDUCT/,
+  );
 });
