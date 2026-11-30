@@ -118,10 +118,17 @@ test('legacy v8 has no new profile until explicit setup and keeps every old tabl
   await appendSimpleEarningsChange(store(db), 0, setup);
   assert.equal(db.prepare('PRAGMA user_version').get().user_version, 8);
   assert.equal(
-    db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").get().n,
+    db
+      .prepare(
+        "SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
+      )
+      .get().n,
     18,
   );
-  assert.equal(db.prepare("SELECT value FROM app_settings WHERE key='legacy'").get().value, 'unchanged');
+  assert.equal(
+    db.prepare("SELECT value FROM app_settings WHERE key='legacy'").get().value,
+    'unchanged',
+  );
 });
 
 test('reopened SQLite replays exact setup, overtime and leave into the shared estimate', async (t) => {
@@ -130,7 +137,10 @@ test('reopened SQLite replays exact setup, overtime and leave into the shared es
   await appendSimpleEarningsChange(store(db), 1, putOvertime());
   const saved = await appendSimpleEarningsChange(store(db), 2, putLeave());
   assert.deepEqual(await readSimpleEarnings(store(db)), saved);
-  assert.equal(estimateSimpleEarningsPeriod(saved.inputs, '2026-07', 1).total.netMinorUnits, 4_370_000);
+  assert.equal(
+    estimateSimpleEarningsPeriod(saved.inputs, '2026-07', 1).total.netMinorUnits,
+    4_370_000,
+  );
 });
 
 test('dated raise appends and retains original setup bytes and old period rates', async (t) => {
@@ -142,8 +152,14 @@ test('dated raise appends and retains original setup bytes and old period rates'
     rate: { ...rate, effectiveFrom: '2026-08-01', netMinorUnits: 5_000_000 },
   });
   assert.equal(rows(db).find((row) => row.key.endsWith('00000001')).value, original);
-  assert.equal(estimateSimpleEarningsPeriod(saved.inputs, '2026-07', 1).total.netMinorUnits, 4_500_000);
-  assert.equal(estimateSimpleEarningsPeriod(saved.inputs, '2026-08', 1).total.netMinorUnits, 5_000_000);
+  assert.equal(
+    estimateSimpleEarningsPeriod(saved.inputs, '2026-07', 1).total.netMinorUnits,
+    4_500_000,
+  );
+  assert.equal(
+    estimateSimpleEarningsPeriod(saved.inputs, '2026-08', 1).total.netMinorUnits,
+    5_000_000,
+  );
 });
 
 test('edit and remove append history without overwriting original entries', async (t) => {
@@ -153,7 +169,10 @@ test('edit and remove append history without overwriting original entries', asyn
   const original = rows(db).find((row) => row.key.endsWith('00000002')).value;
   const edited = await appendSimpleEarningsChange(store(db), 2, putOvertime(120));
   assert.equal(edited.inputs.overtime[0].minutes, 120);
-  const removed = await appendSimpleEarningsChange(store(db), 3, { kind: 'remove_overtime', id: 'o1' });
+  const removed = await appendSimpleEarningsChange(store(db), 3, {
+    kind: 'remove_overtime',
+    id: 'o1',
+  });
   assert.deepEqual(removed.inputs.overtime, []);
   assert.equal(rows(db).find((row) => row.key.endsWith('00000002')).value, original);
   assert.equal(rows(db).length, 5);
@@ -164,9 +183,18 @@ test('stale revision, duplicate setup and contradictory records write nothing', 
   await appendSimpleEarningsChange(store(db), 0, setup);
   await appendSimpleEarningsChange(store(db), 1, putOvertime());
   const before = rows(db);
-  await assert.rejects(() => appendSimpleEarningsChange(store(db), 1, putOvertime()), /STALE_SIMPLE_REVISION/);
-  await assert.rejects(() => appendSimpleEarningsChange(store(db), 2, setup), /SIMPLE_SETUP_EXISTS/);
-  await assert.rejects(() => appendSimpleEarningsChange(store(db), 2, putLeave('2026-07-02')), /SIMPLE_LEAVE_OVERTIME_CONFLICT/);
+  await assert.rejects(
+    () => appendSimpleEarningsChange(store(db), 1, putOvertime()),
+    /STALE_SIMPLE_REVISION/,
+  );
+  await assert.rejects(
+    () => appendSimpleEarningsChange(store(db), 2, setup),
+    /SIMPLE_SETUP_EXISTS/,
+  );
+  await assert.rejects(
+    () => appendSimpleEarningsChange(store(db), 2, putLeave('2026-07-02')),
+    /SIMPLE_LEAVE_OVERTIME_CONFLICT/,
+  );
   assert.deepEqual(rows(db), before);
 });
 
@@ -174,7 +202,10 @@ test('head write fault rolls back event atomically', async (t) => {
   const db = fixture(t);
   await appendSimpleEarningsChange(store(db), 0, setup);
   const before = rows(db);
-  await assert.rejects(() => appendSimpleEarningsChange(store(db, true), 1, putOvertime()), /INJECTED_HEAD_FAILURE/);
+  await assert.rejects(
+    () => appendSimpleEarningsChange(store(db, true), 1, putOvertime()),
+    /INJECTED_HEAD_FAILURE/,
+  );
   assert.deepEqual(rows(db), before);
   assert.equal((await readSimpleEarnings(store(db))).revision, 1);
 });
@@ -183,9 +214,14 @@ test('missing event and unknown namespace key fail closed without resetting hist
   const db = fixture(t);
   await appendSimpleEarningsChange(store(db), 0, setup);
   await appendSimpleEarningsChange(store(db), 1, putOvertime());
-  db.prepare('DELETE FROM app_settings WHERE key=?').run(SIMPLE_EARNINGS_PREFIX + 'event:00000002');
+  db.prepare('DELETE FROM app_settings WHERE key=?').run(
+    SIMPLE_EARNINGS_PREFIX + 'event:00000002',
+  );
   await assert.rejects(() => readSimpleEarnings(store(db)), /INVALID_SIMPLE_JOURNAL/);
-  await assert.rejects(() => appendSimpleEarningsChange(store(db), 0, setup), /INVALID_SIMPLE_JOURNAL/);
+  await assert.rejects(
+    () => appendSimpleEarningsChange(store(db), 0, setup),
+    /INVALID_SIMPLE_JOURNAL/,
+  );
 });
 
 test('lookalike namespace is not read or changed', async (t) => {
@@ -193,5 +229,9 @@ test('lookalike namespace is not read or changed', async (t) => {
   db.prepare('INSERT INTO app_settings VALUES (?,?)').run('simpleXearnings_v1:head', 'bad');
   await appendSimpleEarningsChange(store(db), 0, setup);
   assert.equal((await readSimpleEarnings(store(db))).revision, 1);
-  assert.equal(db.prepare('SELECT value FROM app_settings WHERE key=?').get('simpleXearnings_v1:head').value, 'bad');
+  assert.equal(
+    db.prepare('SELECT value FROM app_settings WHERE key=?').get('simpleXearnings_v1:head')
+      .value,
+    'bad',
+  );
 });

@@ -1,5 +1,9 @@
 import { estimateAnnualLeaveBalance, type SimpleLeaveEntry } from './simple-leave.ts';
-import { validateSimpleOvertimeEntry, type HolidayPayPolicy, type SimpleOvertimeEntry } from './simple-overtime.ts';
+import {
+  validateSimpleOvertimeEntry,
+  type HolidayPayPolicy,
+  type SimpleOvertimeEntry,
+} from './simple-overtime.ts';
 import {
   appendSimplePayRate,
   validateSimplePayProfile,
@@ -69,7 +73,9 @@ function validateSetup(setup: SimpleSetup): SimpleStoredEarnings {
   const s = setup.severance;
   if (
     typeof s.qualifyingServiceConfirmed !== 'boolean' ||
-    (s.termination !== 'hypothetical' && s.termination !== 'qualifying' && s.termination !== 'not_qualifying') ||
+    (s.termination !== 'hypothetical' &&
+      s.termination !== 'qualifying' &&
+      s.termination !== 'not_qualifying') ||
     !Number.isSafeInteger(s.compensationDaysPerYear) ||
     s.compensationDaysPerYear < 30 ||
     s.compensationDaysPerYear > 366 ||
@@ -158,7 +164,9 @@ function apply(
 }
 
 /** Replay a contiguous append-only journal; unknown or damaged keys fail closed. */
-export function decodeSimpleEarningsJournal(rows: readonly SettingRow[]): SimpleStoredEarnings | null {
+export function decodeSimpleEarningsJournal(
+  rows: readonly SettingRow[],
+): SimpleStoredEarnings | null {
   const owned = rows.filter((row) => row.key.startsWith(SIMPLE_EARNINGS_PREFIX));
   if (!owned.length) return null;
   const values = new Map(owned.map((row) => [row.key, row.value]));
@@ -204,7 +212,8 @@ export function appendSimpleEarningsChange(
 ): Promise<SimpleStoredEarnings> {
   return store.withExclusiveTransaction(async (tx) => {
     const previous = await read(tx);
-    if ((previous?.revision ?? 0) !== expectedRevision) throw new Error('STALE_SIMPLE_REVISION');
+    if ((previous?.revision ?? 0) !== expectedRevision)
+      throw new Error('STALE_SIMPLE_REVISION');
     const serialized = JSON.stringify(change);
     if (typeof serialized !== 'string' || serialized.length > 30_000)
       throw new Error('INVALID_SIMPLE_EVENT');
