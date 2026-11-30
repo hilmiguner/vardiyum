@@ -115,10 +115,7 @@ test('duplicate or backdated wage revision cannot overwrite earlier rate', () =>
 });
 
 test('invalid or missing initial wage history fails closed', () => {
-  assert.throws(
-    () => validateSimplePayProfile({ ...profile, rates: [] }),
-    /SIMPLE_PAY_RATE_REQUIRED/,
-  );
+  assert.throws(() => validateSimplePayProfile({ ...profile, rates: [] }), /SIMPLE_PAY_RATE_REQUIRED/);
   assert.throws(
     () =>
       validateSimplePayProfile({
