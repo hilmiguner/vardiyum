@@ -60,7 +60,10 @@ test('monthly rate uses confirmed monthly paid hours, never guessed weekly conve
     grossMinorUnits: 6_750_000,
   };
   const rows = [entry('a', 'extra', 60)];
-  assert.equal(estimate(rows, null, { ...profile, rates: [monthly] }).total.netMinorUnits, 30_000);
+  assert.equal(
+    estimate(rows, null, { ...profile, rates: [monthly] }).total.netMinorUnits,
+    30_000,
+  );
   const unknown = { ...monthly, paidMonthlyMinutes: null };
   assert.deepEqual(estimate(rows, null, { ...profile, rates: [unknown] }), {
     status: 'blocked',

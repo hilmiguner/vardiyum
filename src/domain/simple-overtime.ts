@@ -108,7 +108,8 @@ export function estimateSimpleOvertime(
     const entry = validateSimpleOvertimeEntry(raw);
     if (seen.has(entry.id)) throw new Error('DUPLICATE_OVERTIME_ENTRY');
     seen.add(entry.id);
-    if (entry.date < checked.employment.startedOn) throw new Error('OVERTIME_BEFORE_EMPLOYMENT');
+    if (entry.date < checked.employment.startedOn)
+      throw new Error('OVERTIME_BEFORE_EMPLOYMENT');
     const daily = (dailyMinutes.get(entry.date) ?? 0) + entry.minutes;
     if (daily > 1440) throw new Error('OVERTIME_DAILY_LIMIT');
     dailyMinutes.set(entry.date, daily);
@@ -121,7 +122,11 @@ export function estimateSimpleOvertime(
       return { status: 'blocked', reason: 'holiday_policy' };
     const key = rate.effectiveFrom + ':' + entry.kind;
     const previous = groups.get(key);
-    groups.set(key, { rate, kind: entry.kind, minutes: (previous?.minutes ?? 0) + entry.minutes });
+    groups.set(key, {
+      rate,
+      kind: entry.kind,
+      minutes: (previous?.minutes ?? 0) + entry.minutes,
+    });
   }
 
   let extra = { netMinorUnits: 0, grossMinorUnits: 0 };
