@@ -1,0 +1,172 @@
+import { calendarOrdinal } from './shift-engine.ts';
+
+export type SimplePayUnit = 'hourly' | 'monthly';
+export type SimplePayAgreement = 'fixed_net' | 'gross_based';
+
+/** All amounts use integer kurus; all durations use integer minutes. */
+export interface SimplePayRate {
+  readonly effectiveFrom: string;
+  readonly unit: SimplePayUnit;
+  readonly agreement: SimplePayAgreement;
+  readonly netMinorUnits: number;
+  readonly grossMinorUnits: number;
+  readonly weeklyMinutes: number;
+  /** Explicit agreed paid monthly hours; null means not confirmed. */
+  readonly paidMonthlyMinutes: number | null;
+}
+
+export interface SimpleEmployment {
+  readonly birthDate: string;
+  readonly startedOn: string;
+  /** Balance already includes grants and usage through this date. */
+  readonly leaveBalanceAsOf: string;
+  readonly remainingAnnualLeaveDays: number;
+  /** Optional more generous contractual annual entitlement. */
+  readonly annualLeaveDaysOverride: number | null;
+}
+
+export interface SimplePayProfile {
+  readonly employment: SimpleEmployment;
+  readonly rates: readonly SimplePayRate[];
+}
+
+export type SimpleBaseEstimate =
+  | { status: 'needs_paid_hours' }
+  | {
+      status: 'estimated';
+      netMinorUnits: number;
+      grossMinorUnits: number;
+      basis: 'known_net_rate_not_payroll';
+    };
+
+const MAX_MONEY = 1_000_000_000_000;
+
+function integer(value: number, min: number, max: number, code: string): number {
+  if (!Number.isSafeInteger(value) || value < min || value > max) throw new Error(code);
+  return value;
+}
+
+function date(value: string): string {
+  if (typeof value !== 'string' || value.startsWith('0000')) throw new Error('INVALID_DATE');
+  calendarOrdinal(value);
+  return value;
+}
+
+export function validateSimpleEmployment(value: SimpleEmployment): SimpleEmployment {
+  const birthDate = date(value.birthDate);
+  const startedOn = date(value.startedOn);
+  const leaveBalanceAsOf = date(value.leaveBalanceAsOf);
+  if (birthDate >= startedOn || startedOn > leaveBalanceAsOf)
+    throw new Error('INVALID_EMPLOYMENT_DATES');
+
+  return {
+    birthDate,
+    startedOn,
+    leaveBalanceAsOf,
+    remainingAnnualLeaveDays: integer(
+      value.remainingAnnualLeaveDays,
+      0,
+      36_600,
+      'INVALID_OPENING_LEAVE_BALANCE',
+    ),
+    annualLeaveDaysOverride:
+      value.annualLeaveDaysOverride === null
+        ? null
+        : integer(value.annualLeaveDaysOverride, 1, 366, 'INVALID_LEAVE_ENTITLEMENT_OVERRIDE'),
+  };
+}
+
+export function validateSimplePayRate(value: SimplePayRate): SimplePayRate {
+  if (value.unit !== 'hourly' && value.unit !== 'monthly')
+    throw new Error('INVALID_SIMPLE_PAY_UNIT');
+  if (value.agreement !== 'fixed_net' && value.agreement !== 'gross_based')
+    throw new Error('INVALID_SIMPLE_PAY_AGREEMENT');
+
+  const net = integer(value.netMinorUnits, 1, MAX_MONEY, 'INVALID_NET_RATE');
+  const gross = integer(value.grossMinorUnits, 1, MAX_MONEY, 'INVALID_GROSS_RATE');
+  if (net > gross) throw new Error('NET_RATE_EXCEEDS_GROSS');
+
+  return {
+    effectiveFrom: date(value.effectiveFrom),
+    unit: value.unit,
+    agreement: value.agreement,
+    netMinorUnits: net,
+    grossMinorUnits: gross,
+    weeklyMinutes: integer(value.weeklyMinutes, 1, 7 * 24 * 60, 'INVALID_WEEKLY_MINUTES'),
+    paidMonthlyMinutes:
+      value.paidMonthlyMinutes === null
+        ? null
+        : integer(value.paidMonthlyMinutes, 1, 31 * 24 * 60, 'INVALID_PAID_MONTHLY_MINUTES'),
+  };
+}
+
+export function validateSimplePayProfile(value: SimplePayProfile): SimplePayProfile {
+  const employment = validateSimpleEmployment(value.employment);
+  if (!Array.isArray(value.rates) || value.rates.length === 0)
+    throw new Error('SIMPLE_PAY_RATE_REQUIRED');
+
+  const rates = value.rates.map(validateSimplePayRate);
+  if (
+    rates[0].effectiveFrom < employment.startedOn ||
+    rates[0].effectiveFrom > employment.leaveBalanceAsOf
+  )
+    throw new Error('INVALID_INITIAL_RATE_DATE');
+
+  for (let i = 1; i < rates.length; i++) {
+    if (rates[i].effectiveFrom <= rates[i - 1].effectiveFrom)
+      throw new Error('NON_INCREASING_RATE_DATE');
+  }
+
+  return { employment, rates };
+}
+
+/** A raise adds a dated snapshot. It never rewrites an earlier rate. */
+export function appendSimplePayRate(
+  profile: SimplePayProfile,
+  next: SimplePayRate,
+): SimplePayProfile {
+  return validateSimplePayProfile({
+    ...profile,
+    rates: [...profile.rates, next],
+  });
+}
+
+/** No guessing a past rate before the user's first known effective date. */
+export function simplePayRateOn(
+  profile: SimplePayProfile,
+  onDate: string,
+): SimplePayRate | null {
+  const checked = validateSimplePayProfile(profile);
+  const day = date(onDate);
+  for (let i = checked.rates.length - 1; i >= 0; i--) {
+    if (checked.rates[i].effectiveFrom <= day) return checked.rates[i];
+  }
+  return null;
+}
+
+/** Round positive rational kurus once, half-up. Never assume 45 hours = 225 paid hours. */
+function hourlyBase(rate: number, minutes: number): number {
+  const result = (BigInt(rate) * BigInt(minutes) + 30n) / 60n;
+  if (result > BigInt(MAX_MONEY)) throw new Error('SIMPLE_BASE_OVERFLOW');
+  return Number(result);
+}
+
+/** Full agreed month only. No proration, tax projection or overtime in this increment. */
+export function estimateSimpleMonthlyBase(rate: SimplePayRate): SimpleBaseEstimate {
+  const value = validateSimplePayRate(rate);
+  if (value.unit === 'hourly' && value.paidMonthlyMinutes === null)
+    return { status: 'needs_paid_hours' };
+
+  return {
+    status: 'estimated',
+    netMinorUnits:
+      value.unit === 'monthly'
+        ? value.netMinorUnits
+        : hourlyBase(value.netMinorUnits, value.paidMonthlyMinutes!),
+    grossMinorUnits:
+      value.unit === 'monthly'
+        ? value.grossMinorUnits
+        : hourlyBase(value.grossMinorUnits, value.paidMonthlyMinutes!),
+    basis: 'known_net_rate_not_payroll',
+  };
+}
