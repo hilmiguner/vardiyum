@@ -1,5 +1,11 @@
 # Vardiyum — Yeni Sohbette Devam Notu
 
+## Yeni sohbet mesajı
+
+> Vardiyum https://github.com/hilmiguner/vardiyum projesinde kaldığımız yerden devam edelim. Önce güncel main SHA, Actions, açık PR/Issue ve aktif PR #46 (`fix/native-d01-mvp-ux-gates`) HEAD durumunu kontrol et; docs/HANDOFF.md, STATUS.md, ROADMAP.md, DECISIONS.md ve SIMPLE-EARNINGS-DESIGN.md dosyalarının aktif dal sürümlerini oku. Issue #47 basit kazanç Faz 1 yerel 382/382 PASS; Faz 2 mesai domain kodu `3ce2e27`, dokümantasyon öncesi HEAD `5364e3c0bd2a0429da6bb4059c25ded81df2c14d`, beklenen 391 test henüz kullanıcı tarafından doğrulanmadı. Sıradaki iş `C:\vardiyum-simple-earnings-qa` üzerinden güncel HEAD yerel format/lint/typecheck/test kontrolü; yalnız bilinen Faz 1 test format değişikliğini gerekirse stash ile koru, yeni mesai dosyalarında format farkı varsa diff paylaş, 391/391 PASS olmadan Faz 3'e geçme. Faz 3 izin kesintisi ve yıllık izin bakiyesi. Fiziksel kabul geçici olarak duraklatıldı; eski D01 yalnız kişisel A02s temiz kurulum PASS, yeni kapsam native/iOS/beta açık. 1 Aralık öncesi Actions yok; PR merge için ayrıca kullanıcı onayı şart. İş telefonu A23'te ADB yok; eski kayıtları, offline/şifreli yedek ve restore güvenliğini koru. Her gelişmeyi kanıtlarıyla GitHub'a kaydet.
+
+**Bakım kuralı:** Bu dosyada yalnızca bu bölümde tek kopyalanabilir devir mesajı bulunur. Her geliştirme ve doğrulama sonrasında buradaki mesaj güncellenir; yeni bir mesaj bölümü eklenmez. Aşağıdaki geçmiş kayıtlar tarihsel kanıttır; güncel iş sırası bu bölüm, en yeni tarihli kayıtlar ve canlı GitHub durumundan belirlenir.
+
 > **2026-11-30 — Simple earnings phase 1 locally PASS; phase 2 code ready:** User tested `70506a9` with exact Prettier diff (test blob `35f8572`); format/typecheck PASS, ESLint 0 errors/29 existing warnings, 382/382 tests (2606.4856 ms), `LOCAL_QUALITY=PASS`. Exact formatted blob committed `9e13c6d`. Phase 2 `3ce2e27`: pure explicit overtime domain + nine tests, no UI/DB changes. Two categories extra x1.5 and holiday x2; distinguish confirmed additional x2 vs total x2 with paid base (adds x1); missing policy/divisor/rate blocks estimate. Dated rates by entry civil date, existing 1..28 pay period, integer minutes/kurus, round once per rate/type, duplicate IDs/day totals validation. Net estimate from known rates, not statutory payroll; 1.5 is a contractual estimate, not automatic determination of legal overtime (including <45-hour contracts). No automatic double-counting of old work. NEXT: local exact-head quality check, expect 391 tests; if formatting differs use pinned local Prettier output and report diff before acceptance. Phase 3 leave deductions and annual balance separate. Native tests paused; no Actions until Dec 1 and no merge without approval. User's locally formatted test file matches committed blob; preserve via stash before fast-forward if necessary.
 
 > **2026-11-30 — User-directed MVP scope reopened; physical acceptance paused:** [Issue #47](https://github.com/hilmiguner/vardiyum/issues/47) / [simple earnings design](SIMPLE-EARNINGS-DESIGN.md): primarily 40–55-year-old shift workers; one-time hourly/monthly, fixed-net/gross-based, net/gross rates, weekly hours, employment date and leave balance; two recurring inputs (overtime 1.5/2 and leave), automatic service-anniversary annual leave accrual, conditional severance estimate, dated wage changes. Supersedes previous scope freeze only for requested features. Preserve old data and offline/backup safeguards, avoid mandatory clock-in/out, share Today/Earnings source. Confirm calculation assumptions (holiday total vs extra, net estimate, paid hours/deduction basis, leave entitlement) before implementation; additive migration, tests, simpler UI, then new builds and native reacceptance. D01 at `a9a6dea` remains historical clean-install PASS; no new feature acceptance. Other freeze and #38 remain. No CI until Dec 1, no merge without approval. Design only; runtime unchanged.
@@ -201,10 +207,6 @@
 3. Faz 2 kalan kapsamını küçük PR'lara böl: [Issue #6](https://github.com/hilmiguner/vardiyum/issues/6) DST/gerçek geçen süre; şablon silme/sürümleme; izin/mesai kayıtları.
 4. Her PR için otomatik test + Android/iOS JavaScript export + belgeler; hiçbir zaman yalnızca sohbet hafızasına güvenme.
 
-## Yeni sohbet için kopyalanabilir mesaj
-
-> Vardiyum projesini GitHub'dan devralıp kaldığımız yerden devam edelim: https://github.com/hilmiguner/vardiyum. Önce docs/HANDOFF.md, docs/STATUS.md, docs/ROADMAP.md, docs/DECISIONS.md, açık PR/Issue ve güncel Actions durumlarını oku. PR #3 Expo iskeleti main'de; PR #5 özel vardiya/günlük istisnalar **main'e merge edildi**; sıradaki Issue #6 DST/gerçek geçen süre. Native Android/iOS cihaz testleri Issue #2'de açık, Faz 2 Issue #4. Test edilmemiş işleri tamamlandı diye işaretleme. Yeni değişiklikleri GitHub'a kanıtlarıyla kaydet.
-
 ## 2026-11-15 — Issue #6 / PR #7 devralma
 
 - **PR:** [#7](https://github.com/hilmiguner/vardiyum/pull/7), **main'e squash merge edildi**; geliştirme branch'i `feat/zoned-shift-elapsed-time`. Başlangıç kodu: `src/domain/zoned-shift-time.ts`, UI: `src/components/scheduled-duration.tsx`, testler: `tests/zoned-shift-time.test.mjs`.
@@ -227,10 +229,6 @@
 - **Cihazlar:** kullanıcı cihaz testlerini sonraya bırakmayı istedi. Bu eksiklik [Issue #2](https://github.com/hilmiguner/vardiyum/issues/2)'de açık, **PASS denmeyecek**.
 - **Sıradaki iş:** [Issue #10](https://github.com/hilmiguner/vardiyum/issues/10) Faz 3 vardiyaya bağlı rutinler/önceki tamamlanmalar. [Issue #4](https://github.com/hilmiguner/vardiyum/issues/4) geçmiş vardiya sürümlemesi açık; cihaz doğrulaması Issue #2 üzerinden sonraya ertelendi.
 
-Yeni sohbet başlangıcı:
-
-> Vardiyum projemiz https://github.com/hilmiguner/vardiyum. Önce docs/STATUS.md, docs/HANDOFF.md, docs/ROADMAP.md ve docs/DECISIONS.md dosyalarını, açık PR/Issue ve güncel main CI'ını doğrula. PR #7 UTC/DST motoru main'de; PR #9 günlük fold seçimi, gerçek çalışma ve saat dilimi ayarı ile SQLite v3 **main'e merge edildi**; sıradaki Issue #10 rutin motoru. Native cihaz testleri kullanıcı isteğiyle ertelendi (Issue #2). Belgelenen gerçek test kanıtlarını esas al, sonraki MVP geliştirmesine geç, değişiklikleri GitHub'a işle.
-
 ## 2026-11-15 — Issue #10 / PR #11 son geliştirme devri
 
 - **PR #11 merged:** https://github.com/hilmiguner/vardiyum/pull/11, merge SHA `e336bf4dce5597932482b774235575fe68428217`. Merge sonrası main [Actions #43706843264](https://github.com/hilmiguner/vardiyum/actions/runs/43706843264) SUCCESS.
@@ -241,10 +239,6 @@ Yeni sohbet başlangıcı:
 - **Açık:** Native gerçek cihaz ve çevrimdışı/SQLite v4 testleri kullanıcı isteğiyle ertelendi ([Issue #2](https://github.com/hilmiguner/vardiyum/issues/2)); yerel hatırlatma bildirimleri henüz yapılmadı.
 - **Sonraki:** [Issue #12](https://github.com/hilmiguner/vardiyum/issues/12) Faz 3 lokal rutin hatırlatmaları ve yeniden zamanlama. Bildirim tesliminin native kanıtı olmadan PASS deme; cihaz testleri Issue #2'de ertelendi.
 
-Yeni sohbet başlangıcı:
-
-> Vardiyum https://github.com/hilmiguner/vardiyum. Önce docs/STATUS.md, docs/HANDOFF.md, docs/ROADMAP.md, docs/DECISIONS.md, main commit, açık PR/Issue ve Actions'ı doğrula. PR #11 (Issue #10) vardiyaya bağlı rutinler, günlük görevler ve geçmiş + SQLite v4 **main'de**. Sıradaki Issue #12 lokal bildirimler. Native cihaz testleri kullanıcı isteğiyle sonraya bırakıldı (Issue #2). Doğrulanan işleri GitHub'a kaydet ve sıradaki Faz 3 lokal bildirim motoruna geç.
-
 ## 2026-11-15 — Issue #12 / PR #13 son durum
 
 - **PR:** [#13](https://github.com/hilmiguner/vardiyum/pull/13), dal `feat/offline-routine-reminders-v5`. **PR CI [#43708621922](https://github.com/hilmiguner/vardiyum/actions/runs/43708621922) SUCCESS** (67/67 Node testi, Android&iOS JS export dahil).
@@ -253,10 +247,6 @@ Yeni sohbet başlangıcı:
 - **Senkronizasyon:** uygulama açılışı/ön plana dönüş, vardiya/tek gün istisna/zone değişimi, kural ekle-düzenle-arşivle ve tamamlandı/geri al. Uygulama açılmazsa 14 günden ileriye bildirim garantisi yok, exact alarm izni istenmez.
 - **Açık:** Kullanıcı [Issue #2](https://github.com/hilmiguner/vardiyum/issues/2) gerçek native/SQLite v5/izin/teslim testlerini erteledi. Expo SDK 57 Android/iOS JS bundle PASS **native/notification-delivery PASS değildir**.
 - **PR #13 merged:** SHA `cc708c8dd22fb614194e019047345b298684ef2b`; merge sonrası main [Actions #43708986995](https://github.com/hilmiguner/vardiyum/actions/runs/43708986995) SUCCESS. **Sıradaki:** [Issue #14](https://github.com/hilmiguner/vardiyum/issues/14) Faz 4 şeffaf tahmini ücret/mesai modelini, v1–v5 kayıtları koruyacak ayrı PR ile geliştir. Native QA Issue #2'de ertelendi.
-
-Yeni sohbet prompt'u:
-
-> Vardiyum repo https://github.com/hilmiguner/vardiyum. Önce docs/STATUS.md, docs/HANDOFF.md, docs/DECISIONS.md, docs/ROADMAP.md; main SHA, açık PR/Issue, GitHub Actions son durumunu kontrol et. Issue #12 / PR #13 yerel rutin bildirimleri + SQLite v5 main'de; 14 günlük best-effort, izin yalnızca kullanıcının düğmesine basmasıyla. Sonraki Issue #14 tahmini kazanç; cihaz testleri Issue #2'de ertelendi. Tamamlanmayan native testleri PASS diye sunma. Gelişmeleri GitHub'a kaydet ve sonraki Faz 4 tahmini kazanç motoru işlerine geç.
 
 ## 2026-11-15 — Issue #14 / PR #15 yeni devir notu
 
@@ -267,10 +257,6 @@ Yeni sohbet prompt'u:
 - **Koruma:** `compensation_profiles`, `pay_adjustments`, `work_entries` legacy taslakları otomatik yeni hesaplamaya katılmaz; SQLite v1–v5 korunur. Çalışma ay sonunu geçerse, çakışma/kayıt bozuksa rapor bloklanır, otomatik bölen algoritma henüz yok.
 - **Kalanlar:** Native Android/iOS ekran/SQLite v6 testleri [Issue #2](https://github.com/hilmiguner/vardiyum/issues/2)'de ertelendi; ay sonu vardiya bölmesi, gün içinde oranlama, farklı maaş periyodu, işveren doğrulaması ve rapor dışa aktarması ayrıca ele alınacak.
 - **Sıradaki:** [Issue #16](https://github.com/hilmiguner/vardiyum/issues/16) aylar arası vardiya bölünmesi ve rapor dışa aktarma/ücret profili sürümleme. Cihaz testleri Issue #2'de ertelendi; resmî bordro/SGK/vergi/net ücrete geçme.
-
-Yeni sohbet komutu:
-
-> Vardiyum https://github.com/hilmiguner/vardiyum. Önce main SHA, açık PR/Issue, son Actions ve docs/STATUS.md, docs/HANDOFF.md, docs/ROADMAP.md, docs/DECISIONS.md kontrol et. Issue #14 / PR #15 gerçek UTC çalışma üzerinden BigInt/minor-unit ile açıklanabilir tahmini kazanç, saatlik/tam ay modeli ve SQLite v6 main'e merge edildi. Sonraki Issue #16: ay sonunu aşan vardiya, profil sürümleri ve dışa aktarma. Resmî bordro/net/vergi/SGK hesaplaması yok. Native cihaz testleri ertelendi (Issue #2). Kod/CI ve merge kanıtını doğrula; projeyi GitHub üzerinden sürdür.
 
 ## 2026-11-15 — Issue #16 / PR #17 (en güncel devir)
 
@@ -283,10 +269,6 @@ Yeni sohbet komutu:
 - **Cihazlar:** Native Android/iOS SQLite v7/Share/DST, çevrimdışı yeniden açılış ve erişilebilirlik testleri kullanıcı isteğiyle [Issue #2](https://github.com/hilmiguner/vardiyum/issues/2)'de ertelendi; JS export native PASS değildir.
 - **Sonraki:** [Issue #16](https://github.com/hilmiguner/vardiyum/issues/16) **açık**: geçmiş ücret profili düzeltmesi/revizyonu ve kontrollü içe alma/şifreli yedek tasarımı. İkinci PR için önce bunun veri modelini tasarla ve eski v1–v7 kayıtlarını koruyan testlerle ilerle. Native QA ertelenmiş kalır.
 
-Yeni sohbet başlangıcı:
-
-> Vardiyum https://github.com/hilmiguner/vardiyum projesinde kaldığımız yerden devam. Önce docs/STATUS.md, docs/HANDOFF.md, docs/ROADMAP.md, docs/DECISIONS.md; main SHA, açık Issue/PR ve Actions kontrol et. Issue #16/PR #17 UTC/IANA ay sınırı bölünmesi, mola dağılımı/SQLite v7 audit ve CSV/JSON paylaşımı **main'e merge edildi**; merge CI #43713571844 SUCCESS. Issue #16'nın kalan profil revizyonu/güvenli içe alma işleri açık. Native QA Issue #2'de ertelendi. Issue #16'nın kalan profil sürümü/içe alma işlerini kapandı sanma. Kod/CI kanıtlarıyla GitHub üzerinden devam et.
-
 ## 2026-11-15 — Issue #16 / PR #18 (son durum)
 
 - **PR #18 merged:** [PR #18](https://github.com/hilmiguner/vardiyum/pull/18), merge SHA `01f781ac9db442a163b14e6e9033839679a60ce5`; main [Actions #43718105350](https://github.com/hilmiguner/vardiyum/actions/runs/43718105350) SUCCESS. Yeni konuşmada en güncel commit'i doğrula.
@@ -296,10 +278,6 @@ Yeni sohbet başlangıcı:
 - **Açık:** Kontrollü finansal içe alma, şifreli yedekleme, özel maaş dönemi ve gerçek dosya aktarımı [Issue #16](https://github.com/hilmiguner/vardiyum/issues/16)'da. Gerçek cihaz SQLite v8 migrasyon/sürüm seçimi testi [Issue #2](https://github.com/hilmiguner/vardiyum/issues/2)'de ertelendi.
 - **Sonraki:** Issue #16 açık; kontrollü içe alma ve şifreli yedek için **hiçbir veriyi kullanıcı onayı olmadan dışarı göndermeyen**, kaynağın bütünlüğü/şema sürümü ve geri dönüş/iptal güvenliğini doğrulayan tasarım ayrı PR olmalı. Native QA Issue #2'de ertelendi.
 
-Yeni sohbet:
-
-> Vardiyum repo https://github.com/hilmiguner/vardiyum. Önce main SHA, PR/Issue, Actions ve docs/STATUS.md, docs/HANDOFF.md, docs/DECISIONS.md, docs/ROADMAP.md oku. Issue #16/PR #18 immutable ücret profili v2+ düzeltme, SQLite v8, geçmiş sürümle güncel çalışma verisinden yeniden hesap **main'de**; merge sonrası CI #43718105350 SUCCESS. Eski görüntülenmiş raporun anlık görüntüsü saklanmıyor. Kontrollü içe alma/şifreli yedek Issue #16'da açık. Cihaz testleri Issue #2'de ertelendi. CI/merge doğrulayarak GitHub'a kaydet, devam et.
-
 ## 2026-11-15 — Issue #16 / PR #19 offline backup devir notu
 
 - **PR #19 main'e merge edildi:** SHA `1686a844b5c9ee723fea6fc104093695ce5e612b`; [main CI #43722072994](https://github.com/hilmiguner/vardiyum/actions/runs/43722072994) SUCCESS, 119 Node test ve iki platform JS export. Sonraki sohbette en güncel SHA'yı tekrar doğrula.
@@ -308,10 +286,6 @@ Yeni sohbet:
 - **Gizlilik:** Anahtar plaintext olarak sadece ekranda (user kendisi güvenle saklar), asla şifreli dosyaya/SQLite settings'e eklenmez. Kaybolursa dosya **kurtarılamaz**; PBKDF2/parola kurtarma yok. Yalnızca kullanıcı onaylı sistem share. 4M açık veri/8M zarf karakter limiti, aşan reddedilir. Otomatik bulut gönderimi yok.
 - **KRİTİK:** Bu PR **geri yükleme değildir**. `BackupPreview.canRestore=false`; gelen dosya anahtarla **yalnızca doğrulanır/sayılır**, SQLite üzerine yazma/merge/replace yok. Import'a ilişkin ‘tamamlandı’ iddiasında bulunma. Native cihazda AES/file/share/picker ve restore hiç test edilmedi; [Issue #2](https://github.com/hilmiguner/vardiyum/issues/2) ertelendi.
 - **Issue #16 AÇIK:** Kayıpsız atomik restore için [Issue #20](https://github.com/hilmiguner/vardiyum/issues/20) açıldı; clean-target, transactional rollback, FK/integrity, permission ve native kabul gerekir. Özel maaş dönemi ayrıca bekliyor. Elektronik tablolar/finansal raporlar resmî bordro değil.
-
-Yeni sohbet prompt'u:
-
-> Vardiyum https://github.com/hilmiguner/vardiyum. Önce main SHA/CI, açık PR/Issue ve docs/STATUS.md, docs/HANDOFF.md, docs/DECISIONS.md, docs/ROADMAP.md kontrol et. Issue #16/PR #19 AES-GCM şifreli SQLite v8 18 tablo export ve salt-okunur import preview **main'de** (CI #43722072994 SUCCESS, 119/119 Node). Geri yükleme hâlâ yok; Issue #20 atomik restore, Issue #2 cihaz QA. Gerçek restore/import-yazma henüz yok; key dosyadan ayrı ve kaybolursa kurtarılmaz. Native cihaz testleri Issue #2'de ertelendi. CI/merge kanıtıyla GitHub üzerinden ilerle, verileri silmeden transactional restore tasarımına geç.
 
 ## 2026-11-15 — Issue #20 / PR #21 (en yeni devir)
 
@@ -323,10 +297,6 @@ Yeni sohbet prompt'u:
 - **KRİTİK QA:** Node SQLite restore rehearsal başarılı olsa da native iOS/Android cihazda şifreleme, FS/Share, SQLite restore, persistence, force-kill/low-disk, ikinci cihaz **henüz yapılmadı**. Ürün/cihaz kurtarma güvencesi verilmez; [Issue #2](https://github.com/hilmiguner/vardiyum/issues/2) ertelendi; [Issue #20](https://github.com/hilmiguner/vardiyum/issues/20) açık tutulur. Dolu DB merge veya özel maaş dönemi [Issue #16](https://github.com/hilmiguner/vardiyum/issues/16) açık.
 - **Sıradaki:** Clean-target restore kodu/CI main'de. [Issue #20](https://github.com/hilmiguner/vardiyum/issues/20) gerçek cihaz QA ve düşük disk/crash için açık; kullanıcı native testleri [Issue #2](https://github.com/hilmiguner/vardiyum/issues/2)'de erteledi. Native izin yoksa [Issue #16](https://github.com/hilmiguner/vardiyum/issues/16) içinde özel maaş dönemi veya başka non-native MVP kabul işine ilerle. Dolu DB merge/overwrite ekleme.
 
-Yeni sohbet prompt:
-
-> Vardiyum https://github.com/hilmiguner/vardiyum. Önce main SHA, PR/Issue/Actions ve docs/STATUS.md, HANDOFF.md, ROADMAP.md, DECISIONS.md oku. Issue #20 PR #21: AES-GCM/SHA256 validated backup, yalnız pristine 4 seed template ve diğer 17 tablo boş SQLite v8 hedefe typed RESTORE + ikinci onay, atomik import, FK postcheck, integrity_check, rollback, reminder consent reset; main merge SHA de110794, CI #43725429338 SUCCESS (127 Node ve iki platform JS). **native cihaz testleri yapılmadı (Issue #2)**, Issue #20 açık kalsın. Issue #16 dolu DB merge/özel maaş dönemi açık. PR merge/main CI doğrulayıp GitHub'da yol haritasını güncelle, geliştirmeye devam et.
-
 **Yeni açık iş:** [Issue #22](https://github.com/hilmiguner/vardiyum/issues/22) — saatlik/tam ay modeli için kullanıcı belirli maaş dönemi (26→25 dahil). Önce takvim ayı ile özel dönemi ayıran saf model/özel IANA UTC dilimlemesi ve testlerle ilerle; yasal fazla mesai oranı icat etme. Issue #20 native QA ve Issue #2 ertelemesi sürüyor. Son docs/main CI [#43725596755](https://github.com/hilmiguner/vardiyum/actions/runs/43725596755) SUCCESS.
 
 ## 2026-11-15 — Issue #22 özel maaş dönemi ilk geliştirme, yeni sohbet devri
@@ -337,20 +307,12 @@ Yeni sohbet prompt:
 - **Kritik sınırlama:** SQLite sürümü hâlen 8, backup 18 tablo. Kalıcı özel dönem seçimi, custom break audit, karışık efektif profil, manuel düzeltmeler, sabit dönem tabanı, TR/EN UI ve dışa aktarımlar **henüz bağlanmadı**. Başarılmış gibi yazma. Mevcut rapor hâlen takvim ayı, geçmiş kayıtlar korunmalı.
 - **Sonraki:** Açılan PR'nin Actions sonucunu doğrula, kalite sorununu düzelt; daha sonra ayrı güvenli PR ile kullanıcı seçimi + SQLite/migration/backup uyumluluğu ve açık profil politikası üzerine git. Cihaz testleri kullanıcı tarafından [Issue #2](https://github.com/hilmiguner/vardiyum/issues/2)'de ertelendi; restore QA [Issue #20](https://github.com/hilmiguner/vardiyum/issues/20) açık.
 
-Yeni sohbet prompt'u:
-
-> Vardiyum https://github.com/hilmiguner/vardiyum. Önce main SHA, PR/Issue/Actions ve docs/STATUS.md, docs/HANDOFF.md, docs/ROADMAP.md, docs/DECISIONS.md oku. Issue #22 için `feat/configurable-pay-period-domain` başlangıç adımı: 1–28 başlangıç günüyle 26→25 döneminde UTC/IANA süre bölme ve kaynak doğrulamalı manuel mola; henüz SQLite/UI/rapora bağlı değil. Son CI/PR durumunu kontrol et. v8 şifreli backup/restore'u bozma, native Issue #2/#20 açık, resmi bordro/SGK/net yok. Sonraki güvenli entegrasyona devam et.
-
 ## 2026-11-15 — PR #23 birleşimi ve özel maaş dönemi tercihi geliştirmesi
 
 - **PR #23 merged:** main SHA `d85f63f0c468f15692aef0f78f13d0a2e695d4c3`; [main Actions #43728968056](https://github.com/hilmiguner/vardiyum/actions/runs/43728968056) **SUCCESS** (137 Node test, Android+iOS JS export). `src/domain/pay-period.ts` saf 26→25 UTC/IANA dönem bölme main'de.
 - **Geliştirme (feature, merge edilmedi):** `feat/pay-period-persisted-setting`. `src/domain/pay-period-settings.ts` SQLite v8 app_settings key üzerinden default 1, strict 1–28 ve fail-closed okuma/yazma; `src/data/pay-period-repository.ts`; `src/components/pay-period-settings-panel.tsx` ve Settings TR/EN seçim + preview; `tests/pay-period-settings.test.mjs`.
 - **ÇOK ÖNEMLİ:** Tercih **hazırlık** olarak saklanıyor; mevcut kazanç raporu/CSV/JSON halen takvim ayına bağlı. V8 şema (18 tablo), AES export/clean restore ve tarihsel data yapısı aynen kaldı. V8 backup, app_settings satırını otomatik içerir, fakat yeni setting'in native round-trip'i henüz cihazda denenmedi.
 - **Devam:** Önce feature PR CI testleri; yeşil olursa inceleme/merge ve merge CI. Sonra özel kazanç hesap motoru ve cross-boundary profil/fixed-model/adjustment politikası için yeni ayrı PR. Dolu database restore veya sessiz veri aktarımı yok. Native QA Issue #2/#20 erteli açık.
-
-Yeni sohbet komutu:
-
-> Vardiyum https://github.com/hilmiguner/vardiyum. main/PR/Issue/Actions ve STATUS/HANDOFF/ROADMAP/DECISIONS kontrol et. PR #23 main SHA d85f63f0, CI #43728968056 başarılı; custom 26→25 domain var. Sonraki branch feat/pay-period-persisted-setting: v8 app_settings tek anahtar strict 1–28, Settings TR/EN seçim/önizleme, eski v8 encrypted backup formatı değişmiyor. Bu henüz gerçek özel dönem kazanç raporu DEĞİL. CI/merge kontrolünden sonra mixed effective-date rates, dönem mola audit, manuel adjustments, fixed salary ve CSV/JSON entegrasyonuna geç. Issue #22/#16 açık, native #2/#20 erteli.
 
 ## 2026-11-15 — En güncel devretme checkpoint'i: PR #23 + PR #24 main
 
@@ -361,10 +323,6 @@ Yeni sohbet komutu:
 - **Sıradaki bağımsız PR:** özel dönemi gerçek kazanç ekranında açmadan önce (1) persisted custom-break allocation ve audit (mevcut monthly break'ten ayrı), (2) dönem içinde ayın 1'inde değişen effective profile için açık politika, (3) fixed-month salary + adjustments attribution, (4) kesir/kuruş doğruluğu/eşik ve CSV/JSON kaynak çizgileri. Her adımda v8 backup uyumu korunmalı; gerekirse v9 migrasyon ve v8 backup dönüşümü aynı değişiklik içinde, fail-closed testli tasarlanmalı. [PAY-PERIOD-DESIGN](./PAY-PERIOD-DESIGN.md).
 - Native test [Issue #2](https://github.com/hilmiguner/vardiyum/issues/2) erteli, restore kabulü [Issue #20](https://github.com/hilmiguner/vardiyum/issues/20) açık. Kod CI PASS = gerçek telefon PASS değildir.
 
-**Yeni sohbete aktarılacak komut:**
-
-> Vardiyum https://github.com/hilmiguner/vardiyum. Önce main SHA, PR/Issue/Actions ve docs/STATUS.md, docs/HANDOFF.md, docs/ROADMAP.md, docs/DECISIONS.md oku. PR #23 26→25 dönem domain main d85f63f0; PR #24 SQLite v8 app_settings içinde 1–28 kalıcı seçim, TR/EN Ayarlar preview main 456415cd; main CI #43729927452 SUCCESS (142 test/Android+iOS JS). Özel gün ayarı HENÜZ kazanç raporunu etkilemiyor. Issue #22/#16 açık; sırada custom mola audit ve mixed profile/fixed pay/adjustments/CSV-JSON kazanç entegrasyonu, mevcut 18-tablosu AES v8 backup korunacak. Native QA Issue #2/#20 ertelendi. Devam ederken yeni main SHA ve CI'yi tekrar doğrula.
-
 ## 2026-11-15 — Issue #22 / özel dönem mola audit (en yeni feature checkpoint)
 
 - **Başlangıç main:** `a1ee96da6ff07b632788f6c33687c386e11d7073`, [Actions #43730144090](https://github.com/hilmiguner/vardiyum/actions/runs/43730144090) SUCCESS (142 Node + Android&iOS JS). Önceki [PR #23](https://github.com/hilmiguner/vardiyum/pull/23) ve [PR #24](https://github.com/hilmiguner/vardiyum/pull/24) main'de. Issue #22 yanlışlıkla closed göründü, tamamlanmadığından **reopened**.
@@ -372,10 +330,6 @@ Yeni sohbet komutu:
 - **Semantik:** yalnız 2–28 custom başlangıç günü, eski `earnings_month_break_allocations` asla yeniden kullanılmaz. Sonuç iki dönemde net saniye toplamı orijinal gerçek UTC saniye - toplam mola ile eşleşmedikçe kaydedilemez. Event key her düzeltmede yalnız INSERT, head işaretçisi aynı exclusive tx içinde; expectedRevision optimistic lock ve kaynak UTC/zaman dilimi kontrolleri. Ayar değişince eski gün audit'i korunur ama yeni gün için uygulanmaz. `app_settings` 18 tablo v8 AES backup'a dahildir; backup şeması değişmedi.
 - **Sınırlar:** Buradaki event audit *uygulama seviyesinde* append-only, SQL dosyasını doğrudan değiştiren aktöre karşı kriptografik garanti değil. **Şimdilik gerçek özel dönem kazanç raporu yok**; aylık rapor/ücret/CSV/JSON değişmedi. Native cihaz testleri Issue #2/#20 erteli. Ekran JS export cihaz QA değildir.
 - **Sıradaki:** PR Actions Prettier/TS/Node/JS sonuçlarını doğrula, sorunları düzelt; PR merge ve main CI sonrası docs kanıtını güncelle. Daha sonra karışık efektif ücret profili (ayın 1'i döneme düşüyorsa fail-closed veya kullanıcı onaylı ayrıştırma), sabit ücret dönemi, adjustments ve yeni period report üzerinde ilerle.
-
-Yeni sohbet:
-
-> Vardiyum https://github.com/hilmiguner/vardiyum. Önce main SHA, açık PR/Issue/Actions ve STATUS/HANDOFF/ROADMAP/DECISIONS oku. PR #23/#24 26→25 domain + v8 settings main'de, CI #43730144090 SUCCESS. Issue #22 reopened, feature feat/pay-period-break-audit-v8 yeni custom molalı vardiya split event'lerini SQLite v8 app_settings'te exclusive tx/append-only record, stale source/revision fail closed, TR/EN hazırlık paneli ile geliştiriyor. PR/CI kontrol et, tamamlanmamış işleri kapatma. Gerçek özel dönem kazanç/CSV/JSON henüz yok, native Issue #2/#20 ertelendi. Yedek 18 tablo v8 uyumluluğunu koru; sonraki profile-period earnings politika işlerine geç.
 
 ## 2026-11-15 — EN GÜNCEL DEVİR: PR #25 main, CI başarılı
 
@@ -386,10 +340,6 @@ Yeni sohbet:
 - **Kritik ayrım:** Kaydedilen özel dönem başlangıç günü ve özel mola beyanları **şimdilik hesaplama verisi** değildir: `earnings-engine.ts`, aylık `loadEarningsReport`, CSV/JSON hâlâ takvim ayına göre çalışır. Resmî bordro/net/vergi/SGK veya işveren onayı bulunmaz.
 - **SONRAKİ PR:** Ayın 1'inde değişen ücret profilinin özel dönem içindeki oran politikası, dönem bazlı eşik ve fixed-model tam/partial tutar kararı, adjustments kaynağı, segment bazlı BigInt/minor-unit hesaplama ve testli CSV/JSON. Kayıtlar arasında sessiz paylaştırma yok; belirsizlikte fail closed.
 
-Yeni sohbet talimatı:
-
-> Vardiyum https://github.com/hilmiguner/vardiyum. Önce main SHA, açık Issue/PR, son Actions ve docs/STATUS.md, HANDOFF.md, ROADMAP.md, DECISIONS.md oku. PR #23 domain, PR #24 1–28 persistent settings ve PR #25 özel dönem mola beyanı SQLite v8 app_settings event/head audit MERGED (PR25 code SHA 624eae8197d2ff9b406e9d8f9cc712b50bb39616; main CI #43732513262 SUCCESS, 150 test/2 JS export). Issue #22 reopened ve AÇIK; özel maaş dönemi hâlâ Kazanç raporuna bağlı değil. Sırada mixed effective rate profile politikası/fixed pay/period adjustments ve custom earnings/CSV/JSON. v8 18-tablo AES backup ve mevcut eski aylık kayıtlar korunmalı. Native cihaz Issue #2/#20 ertelendi. Geliştirme ve handoff'u GitHub'a kaydet.
-
 ## 2026-11-15 — Issue #22 / ücret profili geçiş önizlemesi (latest feature development)
 
 - **Başlangıç main:** `fa6af365e0dfc8b51f8d9dca1aca0f7594e29119`, [main Actions #43732734275](https://github.com/hilmiguner/vardiyum/actions/runs/43732734275) SUCCESS: 150 Node testi, Android/iOS JS export. PR #23/#24/#25 main'de, Issue #22 reopened ve açık.
@@ -398,10 +348,6 @@ Yeni sohbet talimatı:
 - **DİKKAT:** Pure profile segment policy'nin schedule IANA zone gösterimi gerçek iş kaydının IANA zone'u yerine geçmez. `loadEarningsReport` ve mevcut CSV/JSON **HALEN TAKVİM AYI**. Yeni profil önizlemesi ücret/mesai ödemesini onaylamaz, verileri değiştirmez. Ayrıca onaylı segmentli ücret motoru, start-day-specific overtime threshold, fixed pay tam/partial assumption, period-specific adjustment ve export gerekir. Kararsızlıkta fail-closed.
 - SQLite **v8, 18-tablo AES backup/clean restore** değişmedi; native Issue #2/#20 ertelendi. Feature PR CI passing/merge olursa docs son kesin commit/CI ile güncellenmeli. Issue #22, üst #16 açık.
 
-Yeni sohbet prompt:
-
-> Vardiyum https://github.com/hilmiguner/vardiyum. Önce main SHA, açık PR/Issue/Actions ve docs/STATUS.md, HANDOFF.md, ROADMAP.md, DECISIONS.md oku. PR #23/#24/#25 main, CI #43732734275 SUCCESS, 150 Node test. Yeni feat/custom-pay-profile-transition-preview: custom 26→25 içinde 1'inde ücret profili değişimini source/revision/IANA UTC segmentler halinde read-only TR/EN Kazanç önizlemesi ve fail-closed policy olarak geliştiriyor. PR CI/merge son durumu doğrula. **Gerçek özel dönem maaş/CSV/JSON hâlâ yok**, fixed full/partial varsayımı ve period adjustments sonraki PR. 18 tablo v8 AES backup/clean restore korunmalı, native Issue #2/#20 erteli, Issue #22/#16 açık.
-
 ## 2026-11-15 — GÜNCEL DEVİR: PR #26 merged, main quality SUCCESS
 
 - **Kod main SHA:** `b4cd8c9cda15040fb3b7d7206d91c38cd35ea1ed` [PR #26](https://github.com/hilmiguner/vardiyum/pull/26) merged. [PR Actions #43747093629](https://github.com/hilmiguner/vardiyum/actions/runs/43747093629) SUCCESS, [main Actions #43747264298](https://github.com/hilmiguner/vardiyum/actions/runs/43747264298) SUCCESS: **163/163 Node test**, format/lint/TS/Expo compatibility/Android+iOS **JS** export. Docs commit nedeniyle main HEAD ayrıca ilerleyebilir; her yeni sohbette güncel main/CI doğrula.
@@ -409,10 +355,6 @@ Yeni sohbet prompt:
 - **Etkin geçiş güvenliği:** 26 Ekim–25 Kasım arasında 1 Kasım'da yeni aylık profil varsa sonuç `profile_transition_review_required`; tek `monthly_fixed` profil için `fixed_salary_assumption_required`; başlangıç profil yoksa `needs_profile`; tek saatlik profil durumunda bile **henüz ücret hesabı yok**. `resolvePayProfileRevisions` tüm immutable snapshot zincirini kontrol eder, missing/orphan/duplicate effective months fail-closed. Schedule zone yalnız preview; gerçek work, **kendi kaydedilmiş IANA+UTC** üzerinden kesilecek.
 - **DOKUNULMAYAN:** SQLite v8 **18 tablo AES-GCM encrypted export/import/clean restore şeması**, eski vardiya/çalışma/mola/earnings history ve takvim ayı `loadEarningsReport`/CSV/JSON. **Gerçek özel dönem kazanç toplamı ve overtime HENÜZ HESAPLANMAZ.** Mevcut raporda yapılan hesaplar ay bazlıdır. Resmî bordro, SGK/vergi/net ücret onayı yok.
 - **SIRADAKİ:** gerçek custom period için iş kaydının kendi zone'unda UTC split ve profil değişimi sınırı; yeni gün/ay mola split için ayrı explicit kullanıcı beyanı; yalnız güvenli saatlik single-rate + rational BigInt parasal hassasiyet ve yeni dönem eşiği; mixed profilde onaylı geçiş politikası, fixed tam/partial dönem varsayımı, period-specific adjustments ve source-linked CSV/JSON. Mevcut aylık raporu bozmadan fail closed. [Issue #22](https://github.com/hilmiguner/vardiyum/issues/22) ve üst [#16](https://github.com/hilmiguner/vardiyum/issues/16) açık; native test [#2](https://github.com/hilmiguner/vardiyum/issues/2), clean restore cihaz QA [#20](https://github.com/hilmiguner/vardiyum/issues/20) erteli/açık.
-
-**Yeni sohbet prompt'u:**
-
-> Vardiyum https://github.com/hilmiguner/vardiyum. Önce main SHA, açık PR/Issue, Actions ve docs/STATUS.md, HANDOFF.md, ROADMAP.md, DECISIONS.md oku. PR #23/#24/#25/#26 main'de. PR #26 code SHA b4cd8c9, main Actions #43747264298 SUCCESS (163/163 Node, Android+iOS JS). Custom 26→25 maaş döneminin 1'inde efektif aylık ücret değişimi artık salt-okunur TR/EN önizleniyor, fixed model ve geçişler fail-closed; **GERÇEK custom-period maaş hesabı/CSV/JSON HENÜZ YOK**, aylık rapor eski davranışında. Sırada custom work UTC/IANA segment pricing, OT threshold reset, fixed full/partial karar, period adjustments ve export. SQLite v8 18 tablo şifreli backup uyumunu ve aylık geçmişi koru. Issue #22/#16 açık; native cihaz #2/#20 kullanıcı isteğiyle ertelendi. Gelişmeleri GitHub'da kaydet.
 
 ## 2026-11-15 — EN YENİ GELİŞTİRME: PR #27 custom hourly work estimate (CI/merge bekleniyor)
 
@@ -423,10 +365,6 @@ Yeni sohbet prompt:
 - **KORUNAN:** SQLite v8 **18 tablo** ve AES encrypted backup / clean-target restore, aylık earnings/CSV+JSON, mevcut kaynak çalışma/mola/adjustments. DB migration yok; yeni rapor salt-okuma. 
 - **TODO:** PR #27 Mobile quality CI/merge/main CI doğrula, test/TS/Prettier hatalarını düzelt, main SHA ve kanıtları docs'a kaydet. Ardından karma aylık profil geçişinin açık politika ve kaynaklı kesit ücretlendirmesi, fixed full/partial varsayımı, custom period adjustment atıf/CSV+JSON ve native gerçek cihaz (#2/#20). Issue #22/#16 açık.
 
-**Yeni sohbet:**
-
-> Vardiyum GitHub https://github.com/hilmiguner/vardiyum. GitHub main SHA, PR/Issue/Actions, docs/STATUS.md/HANDOFF.md/ROADMAP.md/DECISIONS.md oku. PR #23–26 main, CI #43747540464 SUCCESS (163 Node). PR #27 feat/custom-hourly-work-estimate-v8 gerçek custom dönem için tek sabit saatlik profil + orijinal gerçek UTC/IANA vardiya + ayrı custom mola audit + döneme özgü overtime threshold + BigInt cent estimate + TR/EN ayrı Kazanç panelini ekliyor; **PR CI/merge ve son main CI durumunu mutlaka doğrula**. Karma profil / fixed salary / calendar adjustment varsa fail-closed, custom CSV/JSON henüz yok; aylık rapor korunur, SQLite v8 18 tablo encrypted backup unchanged. Issue #22/#16 açık, gerçek cihaz #2/#20 erteli. İlerlemeyi GitHub'da sürdür.
-
 ## 2026-11-15 — EN GÜNCEL HANDOFF: PR #27 merged, ilk GERÇEK custom hourly estimate
 
 - **main code SHA:** `9965a9b904250bc5fbcfb113f07a9ce09cd4c26e`, [PR #27](https://github.com/hilmiguner/vardiyum/pull/27) merged. [PR Actions #43749326253](https://github.com/hilmiguner/vardiyum/actions/runs/43749326253) SUCCESS ve [merge sonrası main Actions #43749478876](https://github.com/hilmiguner/vardiyum/actions/runs/43749478876) SUCCESS: **177/177 Node**, formatting/lint/TS/Expo/Android+iOS **JavaScript** export. Bu docs commit main SHA'yı daha ileri taşır; her yeni sohbette güncel main ve CI tekrar doğrulanmalı.
@@ -436,20 +374,12 @@ Yeni sohbet prompt:
 - **Koruma:** SQLite v8 18 tablo AES encrypted archive / clean-target restore bozulmadı; yeni migration veya DB yazımı yok, custom rapor READ-ONLY; native iOS/Android SQLite/restore/low disk/crash [#2](https://github.com/hilmiguner/vardiyum/issues/2)/[#20](https://github.com/hilmiguner/vardiyum/issues/20) **ertelendi**, Expo JS bundle native kanıt değildir.
 - **SONRAKİ:** Special pay döneminde birden fazla effective profile için **açık kaynaklı UTC work segment ücretlendirme ve profile-boundary molasının manuel dağılım kararı**, fixed monthly full/partial user assumption, custom-period adjustment atıf ve kaynaklı CSV/JSON, farklı sektör beta QA; [Issue #22](https://github.com/hilmiguner/vardiyum/issues/22) ve üst [#16](https://github.com/hilmiguner/vardiyum/issues/16) **açık**, #2/#20 erteli.
 
-Yeni sohbet komutu:
-
-> Vardiyum https://github.com/hilmiguner/vardiyum. Önce main SHA/Actions/open PR+Issue ve docs/STATUS.md, docs/HANDOFF.md, ROADMAP/DECISIONS oku. PR #23–#27 main'e merge. PR #27 code SHA 9965a9b904250bc5fbcfb113f07a9ce09cd4c26e, main CI #43749478876 SUCCESS (177 Node, Android+iOS JS). Gerçek özel dönem saatlik **yalnız ACTUAL WORK** tahmini: tek sabit hourly profil, orijinal UTC/IANA session, ayrı v8 custom mola audit, OT threshold reset, BigInt cents, TR/EN Kazanç paneli; mixed profile/fixed pay/missing audit/duplicate/overlap ve ilgili aylarda adjustment varsa BLOCKED. DAY1 eski aylık rapor unchanged, custom CSV/JSON YOK; v8 18-table AES encrypted backup/restore untouched. Issue #22/#16 AÇIK, native #2/#20 erteli. Sırada mixed salary rate source segment policy, fixed full/partial, period adjustment attribution, custom export. Gelişme/CI ve kararları GitHub'a kaydet.
-
 ## 2026-11-15 — ÖZEL DÖNEM KARMA SAATLİK PROFİL GELİŞTİRMESİ (feature CI bekliyor)
 
 - Son başarılı main: `9d32348493618d97e044ebcd96358f1aaa91a242`, [Actions #43749767124](https://github.com/hilmiguner/vardiyum/actions/runs/43749767124) SUCCESS: **177 Node + Android/iOS JS**. PR #23–#27 merged; gerçek özel dönem tek-rate work-only tahmin hâlihazırda main'de, Issue #22 hâlâ açık.
 - Yeni branch `feat/custom-mixed-hourly-rates`: `src/domain/custom-mixed-hourly-work.ts` iki **hourly** immutable monthly-effective profili canonical olarak doğrular; currency ve `overtimeAfterMinutes` aynı değilse blok. Gerçek çalışma UTC vardiyası ve kaynak IANA zone üzerinden `resolveLocalBoundary(effectiveDate,'00:00',work.timeZone,'reject')` ile rate split. Orijinal PR #27 period-break audit uygulanmaya devam eder, ama rate midnight'ı aşan **pozitif mola için özel rate-break atıf kararı henüz olmadığından** fail-closed (PR #25 period mola beyanı bu boşluğu doldurmaz). Tek dönem OT threshold reset bir kez, efektif ayda yeniden resetlenmez; her profilin user-defined multiplier kendi overtime parçasında geçerli. Amounts per profile+kind BigInt cumulative rational cents; her gerçek kaynak line profile/revision/original/segment UTC ve break revision taşır.
 - Tek profilli fiyatlandırma PR #27 **değişmedi**, yalnız iki profilli `profile_transition_review_required` yolunda yeni model devreye girer. UI TR/EN profile count ve line kaynak sürümü gösterir. Mixed currency/threshold/fixed, unsafe break, source mismatch/duplicate/overlap, ay bazlı bonus/deduction/correction → blocked. Work-only, pre-tax, tam maaş değil, custom CSV/JSON yok. V8 18 tablo AES yedek unchanged; native #2/#20 erteli.
 - Geliştirme testleri `tests/custom-mixed-hourly-work.test.mjs`: two-rate mixed threshold, source UTC Istanbul/Kathmandu/New York, DST, break-free rate midnight, positive break blocker, rate multiplier, original revision, per-rate minute-unit cumulative rounding ve real SQLite v1→v8 read-only. PR CI ve merge henüz tamamlanmadı; **test sonuçlarını kontrol et**, düzelt, merge edip main CI kanıtını güncelle; Issue #22 ve parent #16 açık kalsın.
-
-Yeni sohbet:
-
-> Vardiyum https://github.com/hilmiguner/vardiyum; önce main SHA, açık PR/issue, Actions ve docs/HANDOFF.md, STATUS.md, ROADMAP.md, DECISIONS.md oku. PR #23–#27 main, main CI #43749767124 SUCCESS (177 Node). `feat/custom-mixed-hourly-rates` iki farklı saatlik ücretin 26→25 gibi custom dönemde **work-record IANA zone'da ayın 1'i** sınırıyla ayrılmasını yapıyor; overtime threshold/currency aynı kalmalı, tek dönem threshold, her rate kendi multiplier, rate midnight'ı aşan >0 mola BLOCKED. Karma ücret UI TR/EN kaynakları; Node testleri var, PR CI/merge durumunu doğrula. SQLite v8 18-tab AES, eski monthly earnings/CSV, custom period-break audit korunur. Fixed maaş, explicit rate-boundary break attribution, custom adjustment/CSV+JSON ve native #2/#20 henüz yok. Issue #22/#16 açık; GH docs/CI/handoff güncelle.
 
 ## 2026-11-15 — EN GÜNCEL DEVİR: PR #28 MERGED, karma hourly kazanç etkin
 
@@ -459,10 +389,6 @@ Yeni sohbet:
 - **UI:** `src/components/custom-hourly-estimate-panel.tsx` ayrı TR/EN Kazanç work-only panelinde karma profil sayısını ve her satırın source rate revision'unu gösterir; `src/i18n/index.ts` açıklama güncellendi. `tests/custom-mixed-hourly-work.test.mjs`: +15 Node (177→192), Istanbul/Kathmandu 45min/New York DST, mixed rate, OT threshold/multiplier, fixed/FX/threshold/rate-break blocker, tiny-rounding, latest v8 profile revision ve DB unchanged/FK/integrity.
 - **KALAN:** Rate midnight üstünden **pozitif mola dağılımı** için ayrı kullanıcı beyanı ve sürümlü kaynağa bağlı audit tasarımı, fixed monthly tam/partial custom-period assumption, custom period adjustment attribution ve doğru custom CSV/JSON. Rapor **sadece actual-work pre-tax estimate**; tam maaş, net, vergi, SGK, resmî bordro değil. Eski aylık Kazanç/CSV+JSON, SQLite v8 **18-tab AES şifreli archive/clean restore** unchanged. Native iOS/Android/restore/low-disk process-kill #2/#20 kullanıcı isteğiyle ertelendi. Issue #22 ve parent #16 **AÇIK**.
 
-**Yeni sohbet için:**
-
-> Vardiyum GitHub https://github.com/hilmiguner/vardiyum. Önce güncel main SHA, PR/Issue/Actions ve docs/STATUS.md/HANDOFF.md/ROADMAP.md/DECISIONS.md oku. PR #23–#28 merged. PR #28 code SHA dfc6664f10eb963ad20713f79fe5e37b27442807; main CI #43751705225 SUCCESS (**192/192 Node**, Android/iOS JS). Özel 26→25 döneminde iki efektif saatlik ücret güvenle: gerçek work source IANA zone Nov1 midnight UTC rate split, aynı currency/OT threshold, tek dönemlik threshold reset, her rate kendi multiplier ve immutable revision, BigInt cent; rate-crossing pozitif mola / mixed currency/threshold/fixed / ay bazlı adjustments BLOCKED. Eski monthly Kazanç CSV/JSON ve SQLite v8 18-tablo AES backup/restore unchanged. Sıradaki Issue #22: rate midnight break kullanıcı beyan audit, fixed custom salary assumption, period adjustments, custom CSV/JSON. Issue #22/#16 açık; native cihaz #2/#20 erteli. GitHub'da gelişme/CI/handoff kaydet.
-
 ## 2026-11-15 — EN GÜNCEL DEVİR: PR #29 merged, rate-boundary break beyanları
 
 - **Main code SHA `3ecfe1701e5cfef6e0ad836d8809923f3077354b`**; [PR #29](https://github.com/hilmiguner/vardiyum/pull/29) merged. [PR CI #43754736968](https://github.com/hilmiguner/vardiyum/actions/runs/43754736968) SUCCESS + [merge sonrası main CI #43754910798](https://github.com/hilmiguner/vardiyum/actions/runs/43754910798) SUCCESS, **204/204 Node**, format/lint/TS/Expo, Android+iOS **JS**. Bu docs commit main SHA'yı daha sonra değiştirmiş olabilir, her yeni sohbette GitHub main/Actions doğrula. PR #23–#29 main'de, Issue #22 + üst #16 açık.
@@ -470,11 +396,7 @@ Yeni sohbet:
 - **Yeni kaynaklar:** `src/domain/rate-boundary-break-audit.ts`: `rateBreakSource`/ `createRateBreakEvent`/ `decodeRateBreakHistory`, source work UTC/IANA/effective date/same custom period doğrulama. `src/domain/rate-boundary-break-store.ts`: `appendRateBreakRevision`, `readRateBreakHistory`, `loadRateBreakCandidatesFromStore` saf testlenebilir SQLite API; `src/data/rate-boundary-break-repository.ts`: Expo `getDatabase` + `withExclusiveTransactionAsync`, güncel profile setting ve kaynak work reread, expectedRevision optimistic concurrency. DB mevcut **v8 app_settings** INSERT-only event key+mutable head; **schema migration YOK**, v8 **18 tablo AES encrypted backup/clean restore unchanged**. `src/components/rate-boundary-break-panel.tsx` TR/EN form: önceki rate tarafı mola dakika + reason, kaynak UTC/IANA ve revizyon; kaydın ardından Kazanç paneli refresh.
 - **Kritik fiyatlandırma:** `src/domain/custom-mixed-hourly-work.ts` karma efektif hourly pricing, rate midnight'ını aşan >0 break için **canonical event ve işin UTC+IANA kaynak bağını** doğrular. Before/after break payını ve her rate'in kendi base/OT multiplier'ını kullanır; dönem OT eşiği **tüm dönem boyunca bir kez**, rate değişiminde reset yok. `src/domain/custom-hourly-work-store.ts` event geçmişini aynı readonly snapshot'tan alır. Kaynak satırlarında `rateBreakAuditRevision`. Geçerli kayıtsız, stale/tamper kaynak, geçersiz total ve eksik tarih→ BLOCKED. Başarılı durumda **pre-tax WORK-ONLY** tahmin, old monthly earnings/CSV/JSON untouched. Audit app-level append-only'dir, doğrudan SQLite düzenlemeye karşı kriptografik tahrifat garantisi yok.
 - **Bilinçli kısıt:** Bir vardiya **hem custom pay-period sınırı hem rate midnight** aşıyorsa pozitif molanın **iki aşamalı** dağılımı henüz yok, fail closed. Farklı para birimi/OT threshold, fixed monthly ve calendar-month bonuses/deductions/corrections da BLOCKED. Next Issue #22: çift sınır mola beyannamesi, fixed maaş full/partial kullanıcı varsayımı, custom period adjustment attribution, source-linked custom CSV/JSON; native cihaz QA #2/#20 kullanıcı isteğiyle erteli. Testler `tests/rate-boundary-break-audit.test.mjs` +12 (192→204).
-- **DİKKAT:** `docs/HANDOFF.md` eski tarihli önceki checkpointleri de içerir; **en sondaki bu checkpoint** en güncel. Her yeni sohbet `main` Actions, açık issue/PR ve STATUS/ROADMAP/DECISIONS/HANDOFF'ı doğrulamalı.
-
-**Yeni sohbet için kopyalanabilir mesaj:**
-
-> Vardiyum https://github.com/hilmiguner/vardiyum. Main SHA/CI ve docs/HANDOFF.md, STATUS.md, ROADMAP.md, DECISIONS.md ile açık PR/Issue'ları kontrol et. PR #23–#29 merge; PR #29 code SHA 3ecfe1701e5cfef6e0ad836d8809923f3077354b, main CI #43754910798 SUCCESS, **204/204 Node**, Android/iOS JS. Custom day2–28 gerçek hourly work-only tahmin PR #27, iki immutable rate PR #28; PR #29 rate-change midnight molasını kaynak çalışma UTC/IANA, effectiveDate, source break ve startDay+periodKey'e bağlı **ayrı append-only v8 app_settings revizyonu** olarak saklar, TR/EN form ve hesapta before/after ayrımı. Çift sınır (pay period+rate) molalı kaynak hâlâ BLOCKED, ayrıca fixed salary/ay bazlı adjustments/custom CSV/JSON eksik. SQLite v8 18 tablo AES archive/clean restore, eski monthly earnings/CSV/JSON korunur, native test #2/#20 erteli. Issue #22/#16 açık, GitHub'a yeni gelişme/CI/handoff kaydet.
+- **DİKKAT:** `docs/HANDOFF.md` eski tarihli önceki checkpointleri de içerir; bu checkpoint kendi tarihi için geçerli. Her yeni sohbet `main` Actions, açık issue/PR ve STATUS/ROADMAP/DECISIONS/HANDOFF'ı doğrulamalı.
 
 ## 2026-11-15 — EN GÜNCEL DEVİR: PR #30 merged, çift sınır mola beyanı
 
@@ -486,10 +408,6 @@ Yeni sohbet:
 - **CI kanıtı:** `tests/dual-boundary-break-reconciliation.test.mjs` 13 yeni Node test; mevcut 204→**217**. 27h session iki ayrı boundary, 60/30 + 20/40 molalarla old/new/next segments, örnek 6000/12000 TRY minor/h ve tam 302000 minor units toplam; period audit rev2 stale dual rev1, explicit dual rev2 rebind, prior event bytes untouched, optimistic locking/rollback, invalid source/history, underscore IDs, Kathmandu zone +5:45, FX blocker, SQLite v1→v8 18-table/FK/integrity.
 - **SIRADAKİ** Issue #22: **sabit maaş** özel tam/eksik dönem varsayımı (user-confirmed prorating choice, NO inferred prorate), özel döneme özel manual prim/kesinti/düzeltme **aydan bağımsız kaynak attribution**, doğru custom period CSV/JSON, offline device QA. [#22](https://github.com/hilmiguner/vardiyum/issues/22) + parent [#16](https://github.com/hilmiguner/vardiyum/issues/16) açık; native actual Android/iOS SQLite, AES backup/restore/crash/low disk [#2](https://github.com/hilmiguner/vardiyum/issues/2)/[#20](https://github.com/hilmiguner/vardiyum/issues/20) erteli. Monthly earnings+CSV/JSON ve AES archive/clean restore **unchanged**. WORK-ONLY pre-tax estimate **not full salary, net tax/SGK, legal payslip**.
 
-**Yeni sohbet mesajı:**
-
-> Vardiyum https://github.com/hilmiguner/vardiyum. Önce main SHA, Actions, açık PR/Issue ve docs/HANDOFF.md/STATUS.md/ROADMAP.md/DECISIONS.md oku. PR #23–#30 main; PR #30 code SHA fb8ed3b7a48bd0d103f4e9c520e335ad5613e064, merge sonrası main CI #43757686602 SUCCESS (**217 Node** + Android/iOS JS). Tek real work hem custom pay-period midnight hem hourly-rate effective-month midnight aşabiliyor: PR #25 first pay-break audit revision + PR #30 ayrı dual rate-break audit bağı; eski audit revizyonu değişirse dual beyan STALE/BLOCKED until explicit rebind, original UTC/IANA net seconds adjacent periods conserved, TR/EN UI. Eski monthly earnings/CSV+JSON ve SQLite v8 18-table AES backup/restore unchanged. Issue #22/#16 açık: sırada fixed monthly full/partial user assumption, custom period adjustment attribution, custom CSV/JSON. Native cihaz #2/#20 erteli. GitHub'a her gelişmenin CI ve devir kaydını yaz.
-
 ## 2026-11-15 — EN SON DEVİR: PR #31 merged, custom fixed base-only user decision
 
 - **Vardiyum https://github.com/hilmiguner/vardiyum**. [PR #31](https://github.com/hilmiguner/vardiyum/pull/31) squash merge code SHA **`3eaa0876224224919b4ccf1d9b97886d11297048`**, [PR CI #43760613389](https://github.com/hilmiguner/vardiyum/actions/runs/43760613389) SUCCESS ve [main CI #43760758921](https://github.com/hilmiguner/vardiyum/actions/runs/43760758921) SUCCESS: **232/232 Node**, Prettier, ESLint, TS, Expo, Android/iOS JS only. Bu yeni docs-only commit main SHA'yı daha sonra değiştirebilir; **yeni sohbette GitHub main HEAD/Actions doğrula**. PR #23–#31 merged; open Issue #22, parent #16; native #2/#20 deferred by user.
@@ -500,10 +418,6 @@ Yeni sohbet:
 - **Tests:** +15 `tests/custom-fixed-base-policy.test.mjs`, previously 217→**232 Node**: explicit full, exact partial/0, app-level append rev2, source immutable profile correction stale+reconfirm, zone stale+reconfirm, adjustment 3 types blockers, mixed profile, day1/hourly, malformed head/source, stale/invalid rollback, simulated power interruption rollback, SQLite v1–v8 **18 table/FK/integrity**, timezone rollover/DST. [PR main CI #43760758921](https://github.com/hilmiguner/vardiyum/actions/runs/43760758921) SUCCESS. Android/iOS *JS bundles not native acceptance*.
 - **NEXT** Issue #22: fixed salary overtime component with explicit threshold and source-split policy; mixed fixed salary effective-month transitions require separate explicit two-profile choice; custom-period adjustments bonus/deduction/correction source attribution; period-aware CSV/JSON. Native device SQLite, AES archive clean restore, crash/low disk [#2/#20] deferred. Maintain GitHub docs/HANDOFF and Issue comments, PR/CI merge green only.
 
-**Yeni sohbete yazılabilecek mesaj:**
-
-> Vardiyum https://github.com/hilmiguner/vardiyum devam. `main` SHA/CI/open Issues/PRs ve docs/HANDOFF.md, ROADMAP.md, STATUS.md incele. PR #23–#31 merge, PR #31 code SHA 3eaa0876224224919b4ccf1d9b97886d11297048, main CI #43760758921 SUCCESS, **232/232 Node** + Android/iOS JS. Özel custom day2–28 hourly work-only ve her boundary molasında kaynaklı revision desteği var; PR #31 aylık fixed profil için explicit `full_base` veya kullanıcının kesin 0..<full partial base seçimini v8 app_settings append-only history ile kaydedip sadece BASE-only pre-tax tutar gösterir. Profil revizyonu/timezone değişirse stale/reconfirm, mixed fixed/aylık adjustment bloklu, overtime/taxes/net dahil DEĞİL. Sonraki Issue #22 işi fixed overtime policy, explicit mixed fixed profile, custom adjustment attribution+period CSV/JSON. AES v8 18-table unchanged, native cihaz #2/#20 erteli. Tüm gelişmeleri GitHub ve HANDOFF'a kaydet.
-
 ## 2026-11-16 — EN SON DEVİR: PR #32 merged, fixed base + explicit logged overtime
 
 - **Repo:** https://github.com/hilmiguner/vardiyum. [PR #32](https://github.com/hilmiguner/vardiyum/pull/32) MERGED, code SHA `39f3ac22d2f7a34d173ce9416ceb85e56adc250b`. [PR CI #43764510109](https://github.com/hilmiguner/vardiyum/actions/runs/43764510109) **SUCCESS** ve [main merge CI #43764652681](https://github.com/hilmiguner/vardiyum/actions/runs/43764652681) **SUCCESS** (**249/249 Node tests**, Prettier/ESLint/TS/Expo + Android/iOS **JS bundle**). Bu docs-only commit HEAD'i yine değiştirir: **her yeni sohbet önce actual main HEAD/Actions ve PR/issue kontrolü yapmalı**. PR #23–#32 merged; Issues #22/#16 AÇIK, native QA #2/#20 erteli.
@@ -513,10 +427,6 @@ Yeni sohbet:
 - **PR #32 pricing:** `src/domain/custom-fixed-overtime-engine.ts` `estimateCustomFixedOvertime` yalnız kullanıcı kaydettiği `actual_work_sessions` (original IANA/UTC, actual break) üzerinden çalışır; custom pay-period boundary'de >0 break ve kaydedilmiş work varsa PR #25 source-bound latest `CustomPayBreakEvent` ZORUNLU. Missing/replayed/stale break, duplicate/overlapping work, salary source mismatch veya any existing calendar-month adjustment -> **FAIL CLOSED, NO COMBINED MONEY**. Fixed profile `overtimeAfterMinutes` NOT NULL ve `overtimeHourlyMinorUnits>0` olmalı. Eşik, her custom period için kronolojik toplam **net gerçek çalışmada bir kez** uygulanır (işveren/yasal overtime eşiği varsayılmaz). Normal logged çalışma saniyeleri **yeniden ücretlendirilmez**. Sadece kullanıcı eşiğinin üzerindeki saniyeler profile overtime hourly rate×exact multiplier (BigInt rational kumulatif minor rounding) ile hesaplanır. Sonunda selected `baseMinorUnits + overtimeMinorUnits` yalnız **USER-REPORTED PRE-TAX FIXED BASE PLUS LOGGED OVERTIME**; tax, SGK, net, monthly bonus/deduction/correction veya bordro değildir. Onay yok/ret=birleşik tutar yok. Kaydedilmiş actual work değişirse saved policy altında hesap yeniden değişebilir, display warning var.
 - **Tests:** `tests/custom-fixed-overtime.test.mjs` +**17** Node regression (232→**249**): explicit base→overtime include/exclude; no profile overtime config; custom 26→25 cross-period 30min break explicitly 10/20, first report 50min normal and next 6h40net with 5h40 overtime→170000 minor; old/next UTC boundaries disjoint; base correction changes consent stale, pay profile correction stale until new base+consent; 1-second cumulative precision, duplicate/overlaps, adjustments blocked, interrupted head rollback, corrupt audit, Kathmandu IANA; SQLite v1→v8 **18-table FK/integrity**, no new migration.
 - **Next MVP work:** Issue #22: custom 26–25 bonus/deduction/correction user-specified **source/period attribution** preserving legacy calendar-month adjustments, then **special payroll period CSV/JSON** with explicit provenance/privacy controls, then still mixed fixed/fixed-hourly effective-month transitions require own policy; actual phone device test #2/#20 user request deferred. Issue #16 parent remains open. Store/docs checkpoint in GitHub after each green PR. Native Android/iOS JS export is **NOT actual device acceptance**.
-
-**Yeni sohbete kopyalanabilecek mesaj:**
-
-> Vardiyum https://github.com/hilmiguner/vardiyum devam. GitHub main SHA+Actions/open PR/Issue ve docs/HANDOFF.md, STATUS.md, ROADMAP.md, DECISIONS.md oku. PR #23–#32 main. PR #32 code commit 39f3ac22d2f7a34d173ce9416ceb85e56adc250b, main CI #43764652681 SUCCESS **249/249 Node** + Android/iOS JS (not native). Custom day2–28 hourly work-only + kaynaklı pay-period/rate/dual break audits var. Sabit aylık ücret PR #31 explicit full/partial BASE-only, PR #32 ayrıca source-bound v8 app_settings sürümlü user opt-in/out ile gerçek work üzerinden threshold üstü OT (normal saniye 2. kez ücretlendirilmez), exact cumulative minor units ve BASE+OT gösterir; base/profile revision stale->yeniden opt-in. SQLite v8 18 tablo/AES backup unchanged, monthly calendar exports unchanged. Issue #22/#16 açık: sırada custom dönem prim/kesinti/düzeltme attribution, kaynaklı CSV/JSON, mixed fixed profile; gerçek cihaz #2/#20 erteli. Güncellemeleri GitHub'a yaz ve CI PASS sonrası merge.
 
 ## 2026-11-16 — EN SON DEVİR: PR #33 MERGED, special-period adjustment source attribution
 
@@ -529,10 +439,6 @@ Yeni sohbet:
 - **Test:** `tests/custom-adjustment-attribution.test.mjs` +**18** (249→**267**) real v1→v8 SQLite, immutable source+revisions, signed bonuses/deductions/corrections, two sibling custom period conserved amounts, Oct+Nov sources in Oct26–Nov25, FX separate, pending/stale source NO totals, rollback on simulated write interruption, corrupted event/head, underscore ID isolation, day1 calendar untouched, 18 table/FK/integrity, fixed BASE/real hourly WORK-only gate after signed attribution, no implicit bonus inflation. PR #33 CI/main CI SUCCESS.
 - **NEXT**: Issue #22 user-confirmed verified custom period **single combined payroll ESTIMATE** (base/work/overtime + signed adjustments, never mix currencies, source provenance and no double counting vs calendar), plus custom period **privacy-confirmed CSV/JSON** with source revision links. Mixed fixed→fixed/fixed→hourly rate transitions still deliberately blocked pending policy. No net taxes/SGK/legal payroll. Native physical devices #2/#20 still deferred; **Android/iOS JS export does NOT equal native QA**. Keep GitHub docs/HANDOFF, STATUS, ROADMAP, DECISIONS, TEST-PLAN, PAY-PERIOD-DESIGN, Issue comments and CI verification updated each PR.
 
-**Yeni sohbete kopyalanacak mesaj:**
-
-> Vardiyum https://github.com/hilmiguner/vardiyum devam. Önce main SHA+Actions, açık PR/Issue ve en son docs/HANDOFF.md/STATUS.md/ROADMAP.md/DECISIONS.md kontrol et. PR #23–#33 MERGED, PR #33 code SHA 277ab98683bab26c05cc218bea0931a7a91817b9, main CI #43766839777 SUCCESS **267/267 Node**, Android/iOS JS (not native). SQLite v8/18 tablo/AES encrypted archive unchanged. PR #33 takvim-aylı bonus/deduction/correction kaynaklarını custom day2–28 iki komşu maaş dönemine *kullanıcının kesin signed cents kararıyla* bir kez atar, v8 app_settings source-bound append-only audit, her iki dönem aynı event history, tüm source'lar verified olmadan toplam yok, para birimi ayrı, legacy calendar report unchanged. Hourly/fixed BASE/OT reports verified attribution sonrası ayrı pure-only estimations; adjustment amount bunlara implicit eklenmez. Issue #22/#16 açık: next source-linked combined custom-period estimated total & privacy-confirmed CSV/JSON, mixed fixed profile policy; native QA #2/#20 kullanıcı isteğiyle erteli. Yeşil CI ve belgeleri GitHub'a yaz.
-
 ## 2026-11-16 — EN SON DEVİR: PR #34 merged, custom special-period combined PRE-TAX estimate
 
 - **Repo:** https://github.com/hilmiguner/vardiyum. [PR #34](https://github.com/hilmiguner/vardiyum/pull/34) code SHA `db8875817fb0e6d054ee50aa5263d5379f45a3f0` squash MERGED. [PR CI #43820684484](https://github.com/hilmiguner/vardiyum/actions/runs/43820684484) **SUCCESS** ve [merge main CI #43820987714](https://github.com/hilmiguner/vardiyum/actions/runs/43820987714) **SUCCESS**: **290/290 Node**, Prettier/ESLint/TypeScript/Expo, Android+iOS **JS bundles**. Bu docs-only commit main SHA'yı ileri taşır. **HER YENİ SOHBET önce main HEAD, son Actions, açık PR/issues ve en son HANDOFF/STATUS/ROADMAP/DECISIONS kontrol etmeli.** PR #23–#34 main; Issue #22 + parent #16 açık. Gerçek Android/iOS cihaz QA #2/#20 kullanıcı tarafından ertelendi.
@@ -544,10 +450,6 @@ Yeni sohbet:
 - **TR/EN UI:** `src/components/custom-pay-combined-panel.tsx` mounted at top of Earnings special period source panels. Shows aggregate total, fixed BASE vs hourly regular vs OT vs signed adjustments, profiles+revisions, original work segment UTC + IANA + pay/rate audit rev, signed original calendar adjustment source+two period allocations and audit reason. No custom CSV/JSON in this PR. Explicit user-reported PRE-TAX, no official payroll, no net/tax/SGK, **NO calendar+special double-counting**.
 - **Tests/CI:** `tests/custom-pay-combined.test.mjs` +**23** Node regression (267→**290**): real v1→v8 SQLite 18 tables/FK/integrity, fixed BASE+OT include/exclude+bonus, base correction stale OT consent, missing pay break, hourly one/two profiles, signed bonus/deduction/correction, source corrected rev2 old bytes still exist, missing source, stale/tampered audit, zero-share FX block, duplicate source/line, negative total, integer overflow, day1 isolation, no hourly work and mixed fixed policy block. PR/mobile merge CI SUCCESS. Android/iOS JS bundle ≠ native acceptance.
 - **NEXT for Issue #22:** **privacy-confirmed read-only custom pay period CSV/JSON export** containing current combined report with exact original source IDs, profile/revision, UTC/IANA segment and pay/rate/adjustment audit revisions, same signed minor cents, formula-injection-safe CSV, stable schema/version, no net/tax/SGK and **explicit user action before sharing sensitive personal money/work data**. Then separate explicit fixed→fixed/fixed→hourly effective profile-transition policy. Native actual device SQLite/AES encrypted restore/low disk/process-kill #2/#20 deferred; no false native acceptance claim. Keep docs and issue current.
-
-**Kopyalanabilir yeni sohbet mesajı:**
-
-> Vardiyum https://github.com/hilmiguner/vardiyum main SHA, Actions, Issue #22/#16 ve docs/HANDOFF/STATUS/ROADMAP/DECISIONS kontrol et. PR #23–#34 MERGED; PR #34 code main SHA db8875817fb0e6d054ee50aa5263d5379f45a3f0, merge CI #43820987714 SUCCESS **290/290 Node**, Android+iOS JS ONLY. Custom pay day2–28: 1/2 efektif hourly profiles ACTUAL WORK + user-chosen fixed full/partial BASE + dependent explicit fixed overtime, original month adjustment shared signed source-level earlier/later audit PR33, **PR34 birleşik PRE-TAX** tek SQLite v8 transaction + source/profil/audit/rev validation, same currency only, no double counting, BigInt signed cents, negative/blocking fail closed; full 18-table AES backup/old monthly report+export unchanged. Bug fix verified adjustment.n engine block. NEXT Issue #22 privacy-confirmed special-period CSV/JSON with provenance, then mixed fixed profile policy. Native device #2/#20 ertelendi. Her yeşil PR sonrası GitHub devir belgelerini güncelle.
 
 ## 2026-11-16 — Son oturum PR #35 (özel dönem mahremiyet onaylı export)
 
