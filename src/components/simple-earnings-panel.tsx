@@ -10,6 +10,16 @@ import {
   type SimpleEarningsView,
 } from '../domain/simple-earnings-view';
 import { formatMoneyMinor } from '../domain/money-text';
+import { payPeriodForDate } from '../domain/pay-period';
+import {
+  adjacentSimplePeriod,
+  buildSimpleEntryChange,
+  simpleEntryDraft,
+  simplePeriodEntries,
+  type SimpleEntryDraft,
+  type SimpleEntryRow,
+} from '../domain/simple-entry-view';
+import type { SimpleEarningsChange } from '../domain/simple-earnings-store';
 import { usePalette } from '../theme/colors';
 import { Action, Heading, Muted, Panel } from './ui';
 import { useSimpleEarningsView } from './use-simple-earnings-view';
@@ -481,6 +491,158 @@ function Summary({
   );
 }
 
+
+function ReadyEarnings({
+  view,
+  date,
+  refresh,
+  onPeriod,
+}: {
+  view: Extract<SimpleEarningsView, { status: 'ready' }>;
+  date: string;
+  refresh: () => void;
+  onPeriod: (key: string | undefined) => void;
+}) {
+  const { l } = useCopy();
+  const c = usePalette();
+  const [editor, setEditor] = useState<{ draft: SimpleEntryDraft; id?: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const { stored, period } = view;
+  const rows = simplePeriodEntries(stored, period);
+  const current = payPeriodForDate(date, period.startDay);
+  const firstDay = stored.inputs.profile.employment.startedOn;
+  const previous = adjacentSimplePeriod(period, date, firstDay, -1);
+  const next = adjacentSimplePeriod(period, date, firstDay, 1);
+  const lastDay = date < period.endDateInclusive ? date : period.endDateInclusive;
+  const canAdd = lastDay >= firstDay && lastDay >= period.startDate;
+  const duration = (minutes: number) =>
+    String(Math.floor(minutes / 60)) + l(' sa ', ' h ') + String(minutes % 60) + l(' dk', ' min');
+  const leaveName = (kind: 'annual' | 'paid_other' | 'unpaid') =>
+    kind === 'annual' ? l('Yıllık izin', 'Annual leave')
+      : kind === 'paid_other' ? l('Diğer ücretli izin', 'Other paid leave')
+      : l('Ücretsiz izin', 'Unpaid leave');
+  const overtimeName = (kind: 'extra' | 'holiday') =>
+    kind === 'extra' ? l('Normal mesai', 'Overtime') : l('Tatil mesaisi', 'Holiday overtime');
+  const rowLabel = (row: SimpleEntryRow) =>
+    row.type === 'overtime' ? overtimeName(row.entry.kind) + ' · ' + duration(row.entry.minutes)
+      : leaveName(row.entry.kind) + (row.entry.unpaidMinutes === null ? l(' · 1 gün', ' · 1 day') : ' · ' + duration(row.entry.unpaidMinutes));
+
+  const showError = (reason: unknown) => {
+    const code = reason instanceof Error ? reason.message : '';
+    const messages: Record<string, string> = {
+      INVALID_ENTRY_DURATION: l('Saat 0–24, dakika 0–59 olmalı. Toplam süre 1 dakika ile 24 saat arasında olmalı.', 'Use 0–24 hours and 0–59 minutes; total must be 1 minute to 24 hours.'),
+      ENTRY_DATE_OUTSIDE_PERIOD: l('Tarih seçili dönemde, işe girişten sonra veya aynı gün ve bugünden ileri olmamalı.', 'Choose a date in the selected period, on or after employment start, and not in the future.'),
+      SIMPLE_LEAVE_OVERTIME_CONFLICT: l('Aynı güne izin ve mesai eklenemez. Önce mevcut kaydı düzenle veya sil.', 'Leave and overtime cannot share a day. Edit or remove the existing entry first.'),
+      DUPLICATE_LEAVE: l('Bu tarihte zaten izin kaydı var.', 'A leave entry already exists on this date.'),
+      OVERTIME_DAILY_LIMIT: l('Bir gündeki toplam mesai 24 saati aşamaz.', 'Daily overtime cannot exceed 24 hours.'),
+      STALE_SIMPLE_REVISION: l('Kayıtlar değişti. Güncel bilgiler yükleniyor; tekrar dene.', 'Records changed. Reloading the latest data; try again.'),
+      ENTRY_NOT_IN_PERIOD: l('Kayıt bu döneme ait değil.', 'This entry does not belong to this period.'),
+    };
+    Alert.alert(l('İşlem yapılamadı', 'Could not complete action'), messages[code] ?? l('Tarih ve süreyi kontrol et veya yeniden dene.', 'Check the date and duration or retry.'));
+    if (code === 'STALE_SIMPLE_REVISION') refresh();
+  };
+  const commit = (change: SimpleEarningsChange) => {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    void saveSimpleEarningsChange(stored.revision, change)
+      .then(() => {
+        setEditor(null);
+        refresh();
+      })
+      .catch(showError)
+      .finally(() => {
+        lock.current = false;
+        setBusy(false);
+      });
+  };
+  const save = () => {
+    if (!editor || lock.current) return;
+    try {
+      const change = buildSimpleEntryChange(stored, period, date, editor.draft, editor.id);
+      commit(change);
+    } catch (reason) {
+      showError(reason);
+    }
+  };
+  const remove = (row: SimpleEntryRow) => {
+    Alert.alert(l('Kayıt silinsin mi?', 'Delete entry?'), row.entry.date + ' · ' + rowLabel(row), [
+      { text: l('Vazgeç', 'Cancel'), style: 'cancel' },
+      { text: l('Sil', 'Delete'), style: 'destructive', onPress: () => commit(row.type === 'overtime' ? { kind: 'remove_overtime', id: row.entry.id } : { kind: 'remove_leave', id: row.entry.id }) },
+    ]);
+  };
+  const add = (type: 'overtime' | 'leave') => {
+    const common = { date: lastDay, hours: '', minutes: '' };
+    setEditor({ draft: type === 'overtime' ? { ...common, type, kind: 'extra' } : { ...common, type, kind: 'annual' } });
+  };
+  const changeField = (field: 'date' | 'hours' | 'minutes', value: string) =>
+    setEditor((old) => old ? { ...old, draft: { ...old.draft, [field]: value } } : null);
+  const draft = editor?.draft;
+  return (
+    <>
+      <Panel>
+        <Heading>{l('Maaş dönemi', 'Pay period')}</Heading>
+        <Muted>{period.startDate} – {period.endDateInclusive}</Muted>
+        <Action label={l('Önceki dönem', 'Previous period')} disabled={!previous || !!editor || busy} onPress={() => { if (previous) onPeriod(previous); }} />
+        <Action label={l('Sonraki dönem', 'Next period')} disabled={!next || !!editor || busy} onPress={() => { if (next) onPeriod(next === current ? undefined : next); }} />
+        {period.periodKey !== current ? <Action label={l('Bu döneme dön', 'Current period')} disabled={!!editor || busy} onPress={() => onPeriod(undefined)} /> : <Muted>{l('Güncel maaş dönemi', 'Current pay period')}</Muted>}
+      </Panel>
+      <Summary view={view} />
+      <Panel>
+        <Heading>{l('Mesai ve izin', 'Overtime and leave')}</Heading>
+        {!editor ? (
+          <>
+            <Action label={l('Mesai ekle', 'Add overtime')} disabled={!canAdd || busy} onPress={() => add('overtime')} />
+            <Action label={l('İzin ekle', 'Add leave')} disabled={!canAdd || busy} onPress={() => add('leave')} />
+          </>
+        ) : null}
+        {editor && draft ? (
+          <>
+            <Heading>{editor.id ? l('Kaydı düzenle', 'Edit entry') : draft.type === 'overtime' ? l('Mesai ekle', 'Add overtime') : l('İzin ekle', 'Add leave')}</Heading>
+            <Field label={l('Tarih (YYYY-AA-GG)', 'Date (YYYY-MM-DD)')} value={draft.date} onChange={(value) => changeField('date', value)} />
+            {draft.type === 'overtime' ? (
+              <>
+                {(['extra', 'holiday'] as const).map((kind) => (
+                  <Option key={kind} label={overtimeName(kind)} selected={draft.kind === kind} onPress={() => setEditor({ ...editor, draft: { ...draft, kind } })} />
+                ))}
+              </>
+            ) : (
+              <>
+                {(['annual', 'paid_other', 'unpaid'] as const).map((kind) => (
+                  <Option key={kind} label={leaveName(kind)} selected={draft.kind === kind} onPress={() => setEditor({ ...editor, draft: { ...draft, kind } })} />
+                ))}
+                <Muted>{l('Her kayıtta yalnızca gerçekten izin hesabına sayılan bir gün gir. Yıllık izin bakiyesi tarihine kadar olan günler açılış bakiyesine dahildir.', 'Enter one actually charged leave day per entry. Days through the opening balance date are already included in that balance.')}</Muted>
+              </>
+            )}
+            {draft.type === 'overtime' || draft.kind === 'unpaid' ? (
+              <>
+                {draft.kind === 'unpaid' ? <Muted>{l('İşyerinin ücret kesintisine esas aldığı süreyi gir.', 'Enter the duration your employer uses for the wage deduction.')}</Muted> : null}
+                <Field label={l('Saat', 'Hours')} numeric value={draft.hours} onChange={(value) => changeField('hours', value)} />
+                <Field label={l('Dakika', 'Minutes')} numeric value={draft.minutes} onChange={(value) => changeField('minutes', value)} />
+              </>
+            ) : null}
+            <Action label={l('Kaydet', 'Save')} disabled={busy} onPress={save} />
+            <Action label={l('Vazgeç', 'Cancel')} disabled={busy} onPress={() => setEditor(null)} />
+          </>
+        ) : null}
+      </Panel>
+      <Panel>
+        <Heading>{l('Dönem kayıtları', 'Period entries')}</Heading>
+        {rows.length === 0 ? <Muted>{l('Bu dönemde mesai veya izin kaydı yok.', 'No overtime or leave entries in this period.')}</Muted> : null}
+        {rows.map((row) => (
+          <View key={row.type + ':' + row.entry.id} style={{ gap: 10, paddingBottom: 12, borderBottomWidth: 1, borderColor: c.border }}>
+            <Muted>{row.entry.date}</Muted>
+            <Text style={{ color: c.text, fontSize: 17, fontWeight: '600' }}>{rowLabel(row)}</Text>
+            <Action label={l('Düzenle', 'Edit') + ' · ' + row.entry.date} disabled={!!editor || busy || row.entry.date > date} onPress={() => setEditor({ draft: simpleEntryDraft(row), id: row.entry.id })} />
+            <Action label={l('Sil', 'Delete') + ' · ' + row.entry.date} disabled={!!editor || busy} onPress={() => remove(row)} />
+          </View>
+        ))}
+      </Panel>
+    </>
+  );
+}
+
 export function SimpleEarningsContent({
   date,
   onLegacy,
@@ -489,7 +651,8 @@ export function SimpleEarningsContent({
   onLegacy: () => void;
 }) {
   const { l } = useCopy();
-  const { state, refresh } = useSimpleEarningsView(date);
+  const [periodKey, setPeriodKey] = useState<string | undefined>();
+  const { state, refresh } = useSimpleEarningsView(date, periodKey);
   return (
     <>
       {state.status === 'loading' ? (
@@ -509,7 +672,13 @@ export function SimpleEarningsContent({
       ) : state.view.status === 'unconfigured' ? (
         <SetupForm date={date} onSaved={refresh} />
       ) : (
-        <Summary view={state.view} />
+        <ReadyEarnings
+          key={state.view.period.periodKey + ':' + state.view.period.startDay + ':' + state.view.stored.revision}
+          view={state.view}
+          date={date}
+          refresh={refresh}
+          onPeriod={setPeriodKey}
+        />
       )}
       <Panel>
         <Muted>
