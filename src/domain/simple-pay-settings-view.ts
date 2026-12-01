@@ -1,6 +1,12 @@
 import { parseMoneyMinor, minorUnitsToInput } from './money-text.ts';
 import { calendarOrdinal } from './shift-engine.ts';
-import { appendSimplePayRate, validateSimplePayRate, type SimplePayRate, type SimplePayUnit, type SimplePayAgreement } from './simple-pay-profile.ts';
+import {
+  appendSimplePayRate,
+  validateSimplePayRate,
+  type SimplePayRate,
+  type SimplePayUnit,
+  type SimplePayAgreement,
+} from './simple-pay-profile.ts';
 import { validateSimplePolicyHistory, type SimplePolicyRevision } from './simple-pay-policy.ts';
 import { confirmSimplePeriodBase } from './simple-period-base.ts';
 import type { SimpleStoredEarnings, SimpleEarningsChange } from './simple-earnings-store.ts';
@@ -43,7 +49,11 @@ export function rateDraft(rate: SimplePayRate, effectiveFrom: string): SimpleRat
   };
 }
 
-export function buildRateChange(stored: SimpleStoredEarnings, draft: SimpleRateDraft, today: string): SimpleEarningsChange {
+export function buildRateChange(
+  stored: SimpleStoredEarnings,
+  draft: SimpleRateDraft,
+  today: string,
+): SimpleEarningsChange {
   calendarOrdinal(today);
   const rate = validateSimplePayRate({
     effectiveFrom: draft.effectiveFrom.trim(),
@@ -59,7 +69,11 @@ export function buildRateChange(stored: SimpleStoredEarnings, draft: SimpleRateD
   return { kind: 'raise', rate };
 }
 
-export function buildPolicyChange(stored: SimpleStoredEarnings, policy: SimplePolicyRevision, today: string): SimpleEarningsChange {
+export function buildPolicyChange(
+  stored: SimpleStoredEarnings,
+  policy: SimplePolicyRevision,
+  today: string,
+): SimpleEarningsChange {
   calendarOrdinal(today);
   const revision = { ...policy, effectiveFrom: policy.effectiveFrom.trim() };
   if (revision.effectiveFrom > today) throw new Error('FUTURE_PAY_CHANGE');
@@ -70,7 +84,13 @@ export function buildPolicyChange(stored: SimpleStoredEarnings, policy: SimplePo
   return { kind: 'policy', policy: history[history.length - 1] };
 }
 
-export function buildPeriodBaseChange(stored: SimpleStoredEarnings, period: CustomPayPeriod, net: string, gross: string, paid: string): SimpleEarningsChange {
+export function buildPeriodBaseChange(
+  stored: SimpleStoredEarnings,
+  period: CustomPayPeriod,
+  net: string,
+  gross: string,
+  paid: string,
+): SimpleEarningsChange {
   return {
     kind: 'confirm_period_base',
     base: confirmSimplePeriodBase(stored.inputs.profile, period.periodKey, period.startDay, {
