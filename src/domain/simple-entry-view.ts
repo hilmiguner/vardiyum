@@ -1,12 +1,15 @@
 import { customPayPeriodBounds, payPeriodForDate, type CustomPayPeriod } from './pay-period.ts';
 import { addCalendarDays, calendarOrdinal } from './shift-engine.ts';
 import type { SimpleStoredEarnings, SimpleEarningsChange } from './simple-earnings-store.ts';
-import { validateSimpleOvertimeEntry, type SimpleOvertimeEntry, type SimpleOvertimeKind } from './simple-overtime.ts';
+import {
+  validateSimpleOvertimeEntry,
+  type SimpleOvertimeEntry,
+  type SimpleOvertimeKind,
+} from './simple-overtime.ts';
 import type { SimpleLeaveEntry, SimpleLeaveKind } from './simple-leave.ts';
 
 export type SimpleEntryRow =
-  | { type: 'overtime'; entry: SimpleOvertimeEntry }
-  | { type: 'leave'; entry: SimpleLeaveEntry };
+  { type: 'overtime'; entry: SimpleOvertimeEntry } | { type: 'leave'; entry: SimpleLeaveEntry };
 
 export type SimpleEntryDraft =
   | { type: 'overtime'; date: string; kind: SimpleOvertimeKind; hours: string; minutes: string }
@@ -16,13 +19,24 @@ function within(date: string, period: CustomPayPeriod) {
   return date >= period.startDate && date < period.endExclusiveDate;
 }
 
-export function simplePeriodEntries(stored: SimpleStoredEarnings, period: CustomPayPeriod): SimpleEntryRow[] {
+export function simplePeriodEntries(
+  stored: SimpleStoredEarnings,
+  period: CustomPayPeriod,
+): SimpleEntryRow[] {
   const rows: SimpleEntryRow[] = [
-    ...stored.inputs.overtime.filter((entry) => within(entry.date, period)).map((entry) => ({ type: 'overtime' as const, entry })),
-    ...stored.inputs.leave.filter((entry) => within(entry.date, period)).map((entry) => ({ type: 'leave' as const, entry })),
+    ...stored.inputs.overtime
+      .filter((entry) => within(entry.date, period))
+      .map((entry) => ({ type: 'overtime' as const, entry })),
+    ...stored.inputs.leave
+      .filter((entry) => within(entry.date, period))
+      .map((entry) => ({ type: 'leave' as const, entry })),
   ];
-  return rows.sort((a, b) => b.entry.date.localeCompare(a.entry.date) ||
-    a.type.localeCompare(b.type) || a.entry.id.localeCompare(b.entry.id));
+  return rows.sort(
+    (a, b) =>
+      b.entry.date.localeCompare(a.entry.date) ||
+      a.type.localeCompare(b.type) ||
+      a.entry.id.localeCompare(b.entry.id),
+  );
 }
 
 export function adjacentSimplePeriod(
@@ -36,14 +50,18 @@ export function adjacentSimplePeriod(
   const canonical = customPayPeriodBounds(period.periodKey, period.startDay);
   if (direction === -1 && canonical.periodKey <= first) return null;
   if (direction === 1 && canonical.periodKey >= current) return null;
-  const next = payPeriodForDate(direction === -1 ? addCalendarDays(canonical.startDate, -1) : canonical.endExclusiveDate, canonical.startDay);
+  const next = payPeriodForDate(
+    direction === -1 ? addCalendarDays(canonical.startDate, -1) : canonical.endExclusiveDate,
+    canonical.startDay,
+  );
   return next < first || next > current ? null : next;
 }
 
 export function parseEntryDuration(hours: string, minutes: string): number {
   const h = hours.trim() || '0';
   const m = minutes.trim() || '0';
-  if (!/^[0-9]{1,2}$/.test(h) || !/^[0-9]{1,2}$/.test(m)) throw new Error('INVALID_ENTRY_DURATION');
+  if (!/^[0-9]{1,2}$/.test(h) || !/^[0-9]{1,2}$/.test(m))
+    throw new Error('INVALID_ENTRY_DURATION');
   const total = Number(h) * 60 + Number(m);
   if (Number(m) > 59 || total < 1 || total > 1440) throw new Error('INVALID_ENTRY_DURATION');
   return total;
@@ -60,10 +78,15 @@ export function buildSimpleEntryChange(
   calendarOrdinal(date);
   calendarOrdinal(today);
   const canonical = customPayPeriodBounds(period.periodKey, period.startDay);
-  if (!within(date, canonical) || date < stored.inputs.profile.employment.startedOn || date > today)
+  if (
+    !within(date, canonical) ||
+    date < stored.inputs.profile.employment.startedOn ||
+    date > today
+  )
     throw new Error('ENTRY_DATE_OUTSIDE_PERIOD');
   const entries = draft.type === 'overtime' ? stored.inputs.overtime : stored.inputs.leave;
-  const id = editingId ?? (draft.type === 'overtime' ? 'ot_' : 'leave_') + String(stored.revision + 1);
+  const id =
+    editingId ?? (draft.type === 'overtime' ? 'ot_' : 'leave_') + String(stored.revision + 1);
   if (editingId !== undefined) {
     if (!entries.some((entry) => entry.id === editingId && within(entry.date, canonical)))
       throw new Error('ENTRY_NOT_IN_PERIOD');
@@ -71,21 +94,40 @@ export function buildSimpleEntryChange(
     throw new Error('ENTRY_ID_COLLISION');
   }
   if (draft.type === 'overtime') {
-    const entry = validateSimpleOvertimeEntry({ id, date, kind: draft.kind, minutes: parseEntryDuration(draft.hours, draft.minutes) });
-    if (stored.inputs.leave.some((row) => row.date === date)) throw new Error('SIMPLE_LEAVE_OVERTIME_CONFLICT');
-    const otherMinutes = stored.inputs.overtime.filter((row) => row.id !== id && row.date === date).reduce((sum, row) => sum + row.minutes, 0);
+    const entry = validateSimpleOvertimeEntry({
+      id,
+      date,
+      kind: draft.kind,
+      minutes: parseEntryDuration(draft.hours, draft.minutes),
+    });
+    if (stored.inputs.leave.some((row) => row.date === date))
+      throw new Error('SIMPLE_LEAVE_OVERTIME_CONFLICT');
+    const otherMinutes = stored.inputs.overtime
+      .filter((row) => row.id !== id && row.date === date)
+      .reduce((sum, row) => sum + row.minutes, 0);
     if (otherMinutes + entry.minutes > 1440) throw new Error('OVERTIME_DAILY_LIMIT');
     return { kind: 'put_overtime', entry };
   }
   if (draft.type !== 'leave' || !['annual', 'paid_other', 'unpaid'].includes(draft.kind))
     throw new Error('INVALID_LEAVE_KIND');
-  if (stored.inputs.overtime.some((row) => row.date === date)) throw new Error('SIMPLE_LEAVE_OVERTIME_CONFLICT');
-  if (stored.inputs.leave.some((row) => row.id !== id && row.date === date)) throw new Error('DUPLICATE_LEAVE');
-  return { kind: 'put_leave', entry: { id, date, kind: draft.kind, unpaidMinutes: draft.kind === 'unpaid' ? parseEntryDuration(draft.hours, draft.minutes) : null } };
+  if (stored.inputs.overtime.some((row) => row.date === date))
+    throw new Error('SIMPLE_LEAVE_OVERTIME_CONFLICT');
+  if (stored.inputs.leave.some((row) => row.id !== id && row.date === date))
+    throw new Error('DUPLICATE_LEAVE');
+  return {
+    kind: 'put_leave',
+    entry: {
+      id,
+      date,
+      kind: draft.kind,
+      unpaidMinutes:
+        draft.kind === 'unpaid' ? parseEntryDuration(draft.hours, draft.minutes) : null,
+    },
+  };
 }
 
 export function simpleEntryDraft(row: SimpleEntryRow): SimpleEntryDraft {
-  const minutes = row.type === 'overtime' ? row.entry.minutes : row.entry.unpaidMinutes ?? 0;
+  const minutes = row.type === 'overtime' ? row.entry.minutes : (row.entry.unpaidMinutes ?? 0);
   const duration = { hours: String(Math.floor(minutes / 60)), minutes: String(minutes % 60) };
   return row.type === 'overtime'
     ? { type: 'overtime', date: row.entry.date, kind: row.entry.kind, ...duration }

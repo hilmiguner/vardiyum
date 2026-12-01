@@ -15,7 +15,13 @@ import {
 import { estimateSimpleEarningsPeriod } from '../src/domain/simple-earnings.ts';
 import { confirmSimplePeriodBase } from '../src/domain/simple-period-base.ts';
 import { customPayPeriodBounds } from '../src/domain/pay-period.ts';
-import { adjacentSimplePeriod, buildSimpleEntryChange, parseEntryDuration, simpleEntryDraft, simplePeriodEntries } from '../src/domain/simple-entry-view.ts';
+import {
+  adjacentSimplePeriod,
+  buildSimpleEntryChange,
+  parseEntryDuration,
+  simpleEntryDraft,
+  simplePeriodEntries,
+} from '../src/domain/simple-entry-view.ts';
 import {
   appendSimpleEarningsChange,
   readSimpleEarnings,
@@ -468,14 +474,34 @@ test('explicit null policy blocks only applicable dated entries, invalid revisio
 
 const julyPeriod = customPayPeriodBounds('2026-07', 1);
 const todayForEntries = '2026-08-02';
-const overtimeDraft = { type: 'overtime', date: '2026-07-02', kind: 'extra', hours: '1', minutes: '15' };
-const leaveDraft = { type: 'leave', date: '2026-07-03', kind: 'unpaid', hours: '8', minutes: '0' };
+const overtimeDraft = {
+  type: 'overtime',
+  date: '2026-07-02',
+  kind: 'extra',
+  hours: '1',
+  minutes: '15',
+};
+const leaveDraft = {
+  type: 'leave',
+  date: '2026-07-03',
+  kind: 'unpaid',
+  hours: '8',
+  minutes: '0',
+};
 
 test('entry duration uses exact whole hours/minutes and validates the 24-hour bound', () => {
   assert.equal(parseEntryDuration('1', '17'), 77);
   assert.equal(parseEntryDuration('', '1'), 1);
   assert.equal(parseEntryDuration('24', ''), 1440);
-  for (const args of [['', ''], ['0', '0'], ['1.5', '0'], ['1', '60'], ['24', '1'], ['-1', '0'], ['1e1', '0']])
+  for (const args of [
+    ['', ''],
+    ['0', '0'],
+    ['1.5', '0'],
+    ['1', '60'],
+    ['24', '1'],
+    ['-1', '0'],
+    ['1e1', '0'],
+  ])
     assert.throws(() => parseEntryDuration(...args), /INVALID_ENTRY_DURATION/);
 });
 
@@ -484,7 +510,10 @@ test('custom period navigation respects employment, current period and year boun
   assert.equal(adjacentSimplePeriod(period, '2026-02-01', '2025-12-26', -1), null);
   assert.equal(adjacentSimplePeriod(period, '2026-02-01', '2025-11-26', -1), '2025-11');
   assert.equal(adjacentSimplePeriod(period, '2026-02-01', '2025-11-26', 1), '2026-01');
-  assert.equal(adjacentSimplePeriod(customPayPeriodBounds('2026-01', 26), '2026-02-01', '2025-11-26', 1), null);
+  assert.equal(
+    adjacentSimplePeriod(customPayPeriodBounds('2026-01', 26), '2026-02-01', '2025-11-26', 1),
+    null,
+  );
 });
 
 test('daily entry forms save both types into the same persisted estimate', async (t) => {
@@ -495,7 +524,10 @@ test('daily entry forms save both types into the same persisted estimate', async
   const withOt = await appendSimpleEarningsChange(store(db), initial.revision, ot);
   const leave = buildSimpleEntryChange(withOt, julyPeriod, todayForEntries, leaveDraft);
   const saved = await appendSimpleEarningsChange(store(db), withOt.revision, leave);
-  assert.equal(estimateSimpleEarningsPeriod(saved.inputs, '2026-07', 1).total.netMinorUnits, 4_377_500);
+  assert.equal(
+    estimateSimpleEarningsPeriod(saved.inputs, '2026-07', 1).total.netMinorUnits,
+    4_377_500,
+  );
   assert.deepEqual(await readSimpleEarnings(store(db)), saved);
   assert.equal(simplePeriodEntries(saved, julyPeriod).length, 2);
 });
@@ -504,24 +536,49 @@ test('entry dates must be actual dates within selected period and employment', a
   const db = fixture(t);
   const initial = await appendSimpleEarningsChange(store(db), 0, setup);
   for (const date of ['2026-06-30', '2026-08-01', '2026-07-32'])
-    assert.throws(() => buildSimpleEntryChange(initial, julyPeriod, todayForEntries, { ...overtimeDraft, date }));
-  assert.throws(() => buildSimpleEntryChange(initial, julyPeriod, '2026-07-01', overtimeDraft), /ENTRY_DATE_OUTSIDE_PERIOD/);
-  assert.throws(() => buildSimpleEntryChange(initial, customPayPeriodBounds('2016-06', 1), todayForEntries, { ...overtimeDraft, date: '2016-06-30' }), /ENTRY_DATE_OUTSIDE_PERIOD/);
+    assert.throws(() =>
+      buildSimpleEntryChange(initial, julyPeriod, todayForEntries, { ...overtimeDraft, date }),
+    );
+  assert.throws(
+    () => buildSimpleEntryChange(initial, julyPeriod, '2026-07-01', overtimeDraft),
+    /ENTRY_DATE_OUTSIDE_PERIOD/,
+  );
+  assert.throws(
+    () =>
+      buildSimpleEntryChange(initial, customPayPeriodBounds('2016-06', 1), todayForEntries, {
+        ...overtimeDraft,
+        date: '2016-06-30',
+      }),
+    /ENTRY_DATE_OUTSIDE_PERIOD/,
+  );
 });
 
 test('edit form retains original entry identity and all integer minutes; removal appends audit', async (t) => {
   const db = fixture(t);
   const initial = await appendSimpleEarningsChange(store(db), 0, setup);
-  const saved = await appendSimpleEarningsChange(store(db), 1, buildSimpleEntryChange(initial, julyPeriod, todayForEntries, overtimeDraft));
+  const saved = await appendSimpleEarningsChange(
+    store(db),
+    1,
+    buildSimpleEntryChange(initial, julyPeriod, todayForEntries, overtimeDraft),
+  );
   const original = rows(db).find((row) => row.key.endsWith('00000002')).value;
   const row = simplePeriodEntries(saved, julyPeriod)[0];
   const draft = simpleEntryDraft(row);
   assert.deepEqual(draft, overtimeDraft);
-  const change = buildSimpleEntryChange(saved, julyPeriod, todayForEntries, { ...draft, minutes: '17' }, row.entry.id);
+  const change = buildSimpleEntryChange(
+    saved,
+    julyPeriod,
+    todayForEntries,
+    { ...draft, minutes: '17' },
+    row.entry.id,
+  );
   assert.equal(change.entry.id, row.entry.id);
   const edited = await appendSimpleEarningsChange(store(db), 2, change);
   assert.equal(edited.inputs.overtime[0].minutes, 77);
-  const removed = await appendSimpleEarningsChange(store(db), 3, { kind: 'remove_overtime', id: row.entry.id });
+  const removed = await appendSimpleEarningsChange(store(db), 3, {
+    kind: 'remove_overtime',
+    id: row.entry.id,
+  });
   assert.deepEqual(simplePeriodEntries(removed, julyPeriod), []);
   assert.equal(rows(db).find((row) => row.key.endsWith('00000002')).value, original);
 });
@@ -529,22 +586,58 @@ test('edit form retains original entry identity and all integer minutes; removal
 test('one charged paid leave day ignores stale duration; duplicate and overtime conflict rejected', async (t) => {
   const db = fixture(t);
   const initial = await appendSimpleEarningsChange(store(db), 0, setup);
-  const paid = buildSimpleEntryChange(initial, julyPeriod, todayForEntries, { ...leaveDraft, kind: 'annual' });
+  const paid = buildSimpleEntryChange(initial, julyPeriod, todayForEntries, {
+    ...leaveDraft,
+    kind: 'annual',
+  });
   assert.equal(paid.entry.unpaidMinutes, null);
   const saved = await appendSimpleEarningsChange(store(db), 1, paid);
   const before = rows(db);
-  assert.throws(() => buildSimpleEntryChange(saved, julyPeriod, todayForEntries, leaveDraft), /DUPLICATE_LEAVE/);
-  assert.throws(() => buildSimpleEntryChange(saved, julyPeriod, todayForEntries, { ...overtimeDraft, date: leaveDraft.date }), /SIMPLE_LEAVE_OVERTIME_CONFLICT/);
+  assert.throws(
+    () => buildSimpleEntryChange(saved, julyPeriod, todayForEntries, leaveDraft),
+    /DUPLICATE_LEAVE/,
+  );
+  assert.throws(
+    () =>
+      buildSimpleEntryChange(saved, julyPeriod, todayForEntries, {
+        ...overtimeDraft,
+        date: leaveDraft.date,
+      }),
+    /SIMPLE_LEAVE_OVERTIME_CONFLICT/,
+  );
   assert.deepEqual(rows(db), before);
 });
 
 test('daily overtime sum limit and unknown edit id reject before save', async (t) => {
   const db = fixture(t);
   const initial = await appendSimpleEarningsChange(store(db), 0, setup);
-  const saved = await appendSimpleEarningsChange(store(db), 1, buildSimpleEntryChange(initial, julyPeriod, todayForEntries, { ...overtimeDraft, hours: '24', minutes: '' }));
-  assert.throws(() => buildSimpleEntryChange(saved, julyPeriod, todayForEntries, overtimeDraft), /OVERTIME_DAILY_LIMIT/);
-  assert.throws(() => buildSimpleEntryChange(saved, julyPeriod, todayForEntries, overtimeDraft, 'missing'), /ENTRY_NOT_IN_PERIOD/);
-  assert.equal(buildSimpleEntryChange(saved, julyPeriod, todayForEntries, overtimeDraft, saved.inputs.overtime[0].id).entry.minutes, 75);
+  const saved = await appendSimpleEarningsChange(
+    store(db),
+    1,
+    buildSimpleEntryChange(initial, julyPeriod, todayForEntries, {
+      ...overtimeDraft,
+      hours: '24',
+      minutes: '',
+    }),
+  );
+  assert.throws(
+    () => buildSimpleEntryChange(saved, julyPeriod, todayForEntries, overtimeDraft),
+    /OVERTIME_DAILY_LIMIT/,
+  );
+  assert.throws(
+    () => buildSimpleEntryChange(saved, julyPeriod, todayForEntries, overtimeDraft, 'missing'),
+    /ENTRY_NOT_IN_PERIOD/,
+  );
+  assert.equal(
+    buildSimpleEntryChange(
+      saved,
+      julyPeriod,
+      todayForEntries,
+      overtimeDraft,
+      saved.inputs.overtime[0].id,
+    ).entry.minutes,
+    75,
+  );
 });
 
 test('26-to-25 period list is end-exclusive, sorted and never edits another period', async (t) => {
@@ -553,8 +646,25 @@ test('26-to-25 period list is end-exclusive, sorted and never edits another peri
   await appendSimpleEarningsChange(store(db), 1, putOvertime(60, 'a', '2026-07-25'));
   await appendSimpleEarningsChange(store(db), 2, putOvertime(60, 'b', '2026-07-26'));
   await appendSimpleEarningsChange(store(db), 3, putLeave('2026-08-25'));
-  const saved = await appendSimpleEarningsChange(store(db), 4, putOvertime(60, 'c', '2026-08-26'));
+  const saved = await appendSimpleEarningsChange(
+    store(db),
+    4,
+    putOvertime(60, 'c', '2026-08-26'),
+  );
   const period = customPayPeriodBounds('2026-07', 26);
-  assert.deepEqual(simplePeriodEntries(saved, period).map((row) => row.entry.date), ['2026-08-25', '2026-07-26']);
-  assert.throws(() => buildSimpleEntryChange(saved, period, '2026-08-26', { ...overtimeDraft, date: '2026-07-26' }, 'a'), /ENTRY_NOT_IN_PERIOD/);
+  assert.deepEqual(
+    simplePeriodEntries(saved, period).map((row) => row.entry.date),
+    ['2026-08-25', '2026-07-26'],
+  );
+  assert.throws(
+    () =>
+      buildSimpleEntryChange(
+        saved,
+        period,
+        '2026-08-26',
+        { ...overtimeDraft, date: '2026-07-26' },
+        'a',
+      ),
+    /ENTRY_NOT_IN_PERIOD/,
+  );
 });
