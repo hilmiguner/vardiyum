@@ -17,7 +17,11 @@ import {
   validateBackupSnapshot,
 } from '../src/domain/backup-archive.ts';
 import { restoreToCleanInstall } from '../src/domain/backup-restore.ts';
-import { appendSimpleEarningsChange, readSimpleEarnings, SIMPLE_EARNINGS_PREFIX } from '../src/domain/simple-earnings-store.ts';
+import {
+  appendSimpleEarningsChange,
+  readSimpleEarnings,
+  SIMPLE_EARNINGS_PREFIX,
+} from '../src/domain/simple-earnings-store.ts';
 import { estimateSimpleEarningsPeriod } from '../src/domain/simple-earnings.ts';
 import {
   INITIAL_SCHEMA,
@@ -461,7 +465,9 @@ async function seedSimple(db) {
 }
 
 function simpleRows(db) {
-  return db.prepare('SELECT key,value FROM app_settings ORDER BY key').all()
+  return db
+    .prepare('SELECT key,value FROM app_settings ORDER BY key')
+    .all()
     .filter((row) => row.key.startsWith(SIMPLE_EARNINGS_PREFIX));
 }
 
@@ -474,7 +480,9 @@ function encryptSimple(payload, key) {
   const cipher = createCipheriv('aes-256-gcm', key, iv);
   cipher.setAAD(simpleAad);
   const body = Buffer.concat([cipher.update(utf8Bytes(payload)), cipher.final()]);
-  return encodeEncryptedEnvelope(Buffer.concat([iv, body, cipher.getAuthTag()]).toString('base64'));
+  return encodeEncryptedEnvelope(
+    Buffer.concat([iv, body, cipher.getAuthTag()]).toString('base64'),
+  );
 }
 
 function decryptSimple(envelope, key) {
@@ -482,49 +490,83 @@ function decryptSimple(envelope, key) {
   const cipher = createDecipheriv('aes-256-gcm', key, bytes.subarray(0, 12));
   cipher.setAAD(simpleAad);
   cipher.setAuthTag(bytes.subarray(bytes.length - 16));
-  return utf8String(Buffer.concat([
-    cipher.update(bytes.subarray(12, bytes.length - 16)),
-    cipher.final(),
-  ]));
+  return utf8String(
+    Buffer.concat([cipher.update(bytes.subarray(12, bytes.length - 16)), cipher.final()]),
+  );
 }
 
 test('simple earnings AES-GCM v8 backup restores exact journal and estimates', async (t) => {
-  const source = freshDatabase(), target = freshDatabase();
-  t.after(() => { source.close(); target.close(); });
+  const source = freshDatabase(),
+    target = freshDatabase();
+  t.after(() => {
+    source.close();
+    target.close();
+  });
   addSourceRecords(source);
   await seedSimple(source);
   const original = await readSimpleEarnings(simpleStore(source));
   const key = randomBytes(32);
-  const envelope = encryptSimple(await buildAuthenticatedPayload(snapshot(source), simpleSha), key);
-  const decoded = await readAuthenticatedPayload(decryptSimple(envelope, key), realColumns(target), simpleSha);
+  const envelope = encryptSimple(
+    await buildAuthenticatedPayload(snapshot(source), simpleSha),
+    key,
+  );
+  const decoded = await readAuthenticatedPayload(
+    decryptSimple(envelope, key),
+    realColumns(target),
+    simpleSha,
+  );
   const result = await restoreToCleanInstall(nodeStore(target), decoded.snapshot);
   assert.equal(result.tableCount, 18);
   assert.deepEqual(simpleRows(target), simpleRows(source));
   assert.deepEqual(await readSimpleEarnings(simpleStore(target)), original);
   assert.equal(original.revision, 5);
-  assert.equal(estimateSimpleEarningsPeriod(original.inputs, '2026-07', 1).total.netMinorUnits, 4_400_000);
-  assert.equal(estimateSimpleEarningsPeriod(original.inputs, '2026-08', 1).total.netMinorUnits, 5_000_000);
+  assert.equal(
+    estimateSimpleEarningsPeriod(original.inputs, '2026-07', 1).total.netMinorUnits,
+    4_400_000,
+  );
+  assert.equal(
+    estimateSimpleEarningsPeriod(original.inputs, '2026-08', 1).total.netMinorUnits,
+    5_000_000,
+  );
   assert.throws(() => decryptSimple(envelope, randomBytes(32)));
   assert.equal(target.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
   assert.deepEqual(target.prepare('PRAGMA foreign_key_check').all(), []);
 });
 
 test('legacy v8 encrypted backup without simple setup remains unconfigured', async (t) => {
-  const source = freshDatabase(), target = freshDatabase();
-  t.after(() => { source.close(); target.close(); });
+  const source = freshDatabase(),
+    target = freshDatabase();
+  t.after(() => {
+    source.close();
+    target.close();
+  });
   addSourceRecords(source);
   const key = randomBytes(32);
-  const envelope = encryptSimple(await buildAuthenticatedPayload(snapshot(source), simpleSha), key);
-  const decoded = await readAuthenticatedPayload(decryptSimple(envelope, key), realColumns(target), simpleSha);
+  const envelope = encryptSimple(
+    await buildAuthenticatedPayload(snapshot(source), simpleSha),
+    key,
+  );
+  const decoded = await readAuthenticatedPayload(
+    decryptSimple(envelope, key),
+    realColumns(target),
+    simpleSha,
+  );
   await restoreToCleanInstall(nodeStore(target), decoded.snapshot);
   assert.equal(await readSimpleEarnings(simpleStore(target)), null);
   assert.deepEqual(simpleRows(target), []);
-  assert.equal(target.prepare('SELECT count(*) AS n FROM earnings_profile_revisions').get().n, 1);
+  assert.equal(
+    target.prepare('SELECT count(*) AS n FROM earnings_profile_revisions').get().n,
+    1,
+  );
 });
 
 test('authenticated but semantically broken simple journal is refused before any restore write', async (t) => {
-  const source = freshDatabase(), target = freshDatabase();
-  t.after(() => { source.close(); target.close(); });
+  const source = freshDatabase(),
+    target = freshDatabase();
+  t.after(() => {
+    source.close();
+    target.close();
+  });
   await seedSimple(source);
   const original = snapshot(source);
   const before = snapshot(target);
@@ -532,8 +574,14 @@ test('authenticated but semantically broken simple journal is refused before any
     (rows) => rows.filter((row) => row[0] !== SIMPLE_EARNINGS_PREFIX + 'head'),
     (rows) => rows.filter((row) => row[0] !== SIMPLE_EARNINGS_PREFIX + 'event:00000003'),
     (rows) => [...rows, [SIMPLE_EARNINGS_PREFIX + 'unknown', 'x']],
-    (rows) => rows.map((row) => row[0] === SIMPLE_EARNINGS_PREFIX + 'event:00000002' ? [row[0], '{}'] : row),
-    (rows) => rows.map((row) => row[0] === SIMPLE_EARNINGS_PREFIX + 'event:00000002' ? [row[0], 42] : row),
+    (rows) =>
+      rows.map((row) =>
+        row[0] === SIMPLE_EARNINGS_PREFIX + 'event:00000002' ? [row[0], '{}'] : row,
+      ),
+    (rows) =>
+      rows.map((row) =>
+        row[0] === SIMPLE_EARNINGS_PREFIX + 'event:00000002' ? [row[0], 42] : row,
+      ),
   ];
   for (const edit of edits) {
     const broken = structuredClone(original);
@@ -553,8 +601,12 @@ test('authenticated but semantically broken simple journal is refused before any
 });
 
 test('simple journal survives rollback and cannot overwrite an initialized target', async (t) => {
-  const source = freshDatabase(), target = freshDatabase();
-  t.after(() => { source.close(); target.close(); });
+  const source = freshDatabase(),
+    target = freshDatabase();
+  t.after(() => {
+    source.close();
+    target.close();
+  });
   await seedSimple(source);
   const input = snapshot(source);
   const before = snapshot(target);
@@ -576,6 +628,8 @@ test('corrupt local simple journal cannot become a validated export snapshot', a
   const db = freshDatabase();
   t.after(() => db.close());
   await seedSimple(db);
-  db.prepare('DELETE FROM app_settings WHERE key=?').run(SIMPLE_EARNINGS_PREFIX + 'event:00000001');
+  db.prepare('DELETE FROM app_settings WHERE key=?').run(
+    SIMPLE_EARNINGS_PREFIX + 'event:00000001',
+  );
   assert.throws(() => snapshot(db), /BACKUP_INVALID_SIMPLE_EARNINGS/);
 });

@@ -1,4 +1,7 @@
-import { decodeSimpleEarningsJournal, SIMPLE_EARNINGS_PREFIX } from './simple-earnings-store.ts';
+import {
+  decodeSimpleEarningsJournal,
+  SIMPLE_EARNINGS_PREFIX,
+} from './simple-earnings-store.ts';
 
 /**
  * Offline encrypted backup interchange v1. This format intentionally has
@@ -132,7 +135,6 @@ export function validateBackupSnapshot(
   validateSimpleEarningsBackup(snapshot);
   return snapshot;
 }
-
 
 /** Validate the new journal without changing the v8 envelope or legacy rows. */
 function validateSimpleEarningsBackup(snapshot: BackupSnapshot): void {
