@@ -20,6 +20,7 @@ import {
 } from '../domain/simple-pay-settings-view';
 import { simplePeriodBaseSource } from '../domain/simple-period-base';
 import type { SimplePolicyRevision } from '../domain/simple-pay-policy';
+import { buildEmploymentCorrection, buildRateCorrection, employmentCorrectionDraft, type EmploymentCorrectionDraft } from '../domain/simple-correction-view';
 import { payPeriodForDate } from '../domain/pay-period';
 import {
   adjacentSimplePeriod,
@@ -46,11 +47,13 @@ function Field({
   value,
   onChange,
   numeric = false,
+  maxLength,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   numeric?: boolean;
+  maxLength?: number;
 }) {
   const c = usePalette();
   return (
@@ -63,7 +66,7 @@ function Field({
         keyboardType={numeric ? 'decimal-pad' : 'default'}
         autoCapitalize="none"
         autoCorrect={false}
-        maxLength={numeric ? 14 : 10}
+        maxLength={maxLength ?? (numeric ? 14 : 10)}
         style={{
           color: c.text,
           borderColor: c.border,
@@ -155,8 +158,8 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
       Alert.alert(
         l('Ücret bilgilerini kaydet', 'Save pay details'),
         l(
-          'Bilgileri kontrol ettin mi? İlk kayıt geçmişe korunarak yazılır. Bu geliştirme sürümünde ilk kurulum düzeltme ekranı henüz hazır değil.',
-          'Have you checked the details? The original setup is retained. Initial setup correction is not yet available in this development version.',
+          'Bilgileri kontrol ettin mi? İlk kayıt geçmişe korunarak yazılır. Yanlış bilgileri daha sonra düzeltme ekranından güncelleyebilirsin.',
+          'Have you checked the details? The original setup is retained. You can correct incorrect details later.',
         ),
         [
           { text: l('Vazgeç', 'Cancel'), style: 'cancel' },
@@ -501,7 +504,7 @@ function Summary({
   );
 }
 
-type PaySettingsMode = 'rate' | 'policy' | 'base';
+type PaySettingsMode = 'rate' | 'policy' | 'base' | 'correct_rate' | 'employment';
 
 function PaySettingsForm({
   mode,
@@ -529,7 +532,9 @@ function PaySettingsForm({
   const base = stored.inputs.confirmedBases?.find(
     (row) => row.periodKey === period.periodKey && row.startDay === period.startDay,
   );
-  const [rate, setRate] = useState(() => rateDraft(lastRate, date));
+  const [original, setOriginal] = useState(lastRate.effectiveFrom);
+  const [reason, setReason] = useState('');
+  const [rate, setRate] = useState(() => rateDraft(lastRate, mode === 'correct_rate' ? lastRate.effectiveFrom : date));
   const [policy, setPolicy] = useState<SimplePolicyRevision>(() => ({
     effectiveFrom: date,
     holidayPolicy: lastPolicy ? lastPolicy.holidayPolicy : stored.inputs.holidayPolicy,
@@ -547,9 +552,11 @@ function PaySettingsForm({
       const change =
         mode === 'rate'
           ? buildRateChange(stored, rate, date)
-          : mode === 'policy'
-            ? buildPolicyChange(stored, policy, date)
-            : buildPeriodBaseChange(stored, period, net, gross, paid);
+          : mode === 'correct_rate'
+            ? buildRateCorrection(stored, original, rate, reason, date)
+            : mode === 'policy'
+              ? buildPolicyChange(stored, policy, date)
+              : buildPeriodBaseChange(stored, period, net, gross, paid);
       Alert.alert(
         l('Bilgileri kaydet', 'Save details'),
         mode === 'base'
@@ -557,7 +564,9 @@ function PaySettingsForm({
               'Girilen temel tutar, mesai eklenmeden ve ücretsiz izin düşülmeden önceki tutardır. Onaylıyor musun?',
               'Confirm the base amounts before overtime and unpaid leave deductions.',
             )
-          : l(
+          : mode === 'correct_rate'
+            ? l('Düzeltme ilgili geçmiş hesaplamaları değiştirebilir. Eski kayıt silinmez. Onaylıyor musun?', 'This correction can change historical estimates. The original record is retained. Confirm?')
+            : l(
               'Yeni kayıt belirtilen tarihten itibaren hesaplamaları etkiler. Önceki kayıtlar korunur.',
               'The new record affects estimates from its effective date. Earlier records are preserved.',
             ),
@@ -572,13 +581,22 @@ function PaySettingsForm({
   };
   return (
     <Panel>
-      {mode === 'rate' ? (
+      {mode === 'rate' || mode === 'correct_rate' ? (
         <>
-          <Heading>{l('Yeni ücret bilgisi', 'New pay details')}</Heading>
+          <Heading>{mode === 'correct_rate' ? l('Yanlış ücret kaydını düzelt', 'Correct an incorrect rate') : l('Yeni ücret bilgisi', 'New pay details')}</Heading>
+          {mode === 'correct_rate' ? (
+            <>
+              <Muted>{l('Düzeltilecek kaydı seç. Zam için yeni ücret kaydı kullan.', 'Select the incorrect rate. For a raise, add a new rate instead.')}</Muted>
+              {[...rates].reverse().map((row) => (
+                <Option key={row.effectiveFrom} label={row.effectiveFrom + ' · ' + money(row.netMinorUnits)} selected={original === row.effectiveFrom} onPress={() => { setOriginal(row.effectiveFrom); setRate(rateDraft(row, row.effectiveFrom)); }} />
+              ))}
+              <Field label={l('Düzeltme nedeni', 'Correction reason')} value={reason} onChange={setReason} maxLength={300} />
+            </>
+          ) : null}
           <Muted>
             {l(
-              'Zam veya ücret değişikliği için yeni tarihli kayıt oluştur. Önceki ücretleri değiştirmez.',
-              'Add a dated record for a raise or pay change. Earlier rates are retained.',
+              'Zam kaydı yeni bir tarih ekler; düzeltme ise seçili kaydın hesaplamalarını günceller.',
+              'A raise adds a dated rate; a correction updates estimates for the selected record.',
             )}
           </Muted>
           <Field
@@ -769,6 +787,69 @@ function PaySettingsForm({
   );
 }
 
+
+function EmploymentCorrectionForm({
+  view, date, busy, onSave, onCancel, onError,
+}: {
+  view: Extract<SimpleEarningsView, { status: 'ready' }>;
+  date: string;
+  busy: boolean;
+  onSave: (change: SimpleEarningsChange) => void;
+  onCancel: () => void;
+  onError: (error: unknown) => void;
+}) {
+  const { l } = useCopy();
+  const [draft, setDraft] = useState(() => employmentCorrectionDraft(view.stored));
+  function set<K extends keyof EmploymentCorrectionDraft>(key: K, value: EmploymentCorrectionDraft[K]) {
+    setDraft((old) => ({ ...old, [key]: value }));
+  }
+  type TextKey = { [K in keyof EmploymentCorrectionDraft]: EmploymentCorrectionDraft[K] extends string ? K : never }[keyof EmploymentCorrectionDraft];
+  const field = (key: TextKey, label: string, numeric = false) => (
+    <Field label={label} value={draft[key]} onChange={(value) => set(key, value)} numeric={numeric} maxLength={key === 'reason' ? 300 : undefined} />
+  );
+  const save = () => {
+    if (busy) return;
+    try {
+      const change = buildEmploymentCorrection(view.stored, draft, date);
+      Alert.alert(
+        l('Bilgi düzeltmesini onayla', 'Confirm correction'),
+        l('Açılış izin bakiyesi, seçilen tarihe kadar olan hak ve kullanımları içerir. İlk ücret ve ilk ödeme kuralları değişirse geçmiş tahminler de değişebilir. Hizmet onayları sadece kesintisiz hak kazandıran süre için geçerlidir. Eski kayıtlar silinmez.', 'The opening leave balance includes grants and use through its date. Correcting initial rate dates or rules may change historical estimates. Service confirmation applies only to continuous qualifying service. Original records remain.'),
+        [{ text: l('Vazgeç', 'Cancel'), style: 'cancel' }, { text: l('Kaydet', 'Save'), onPress: () => onSave(change) }],
+      );
+    } catch (error) {
+      onError(error);
+    }
+  };
+  return (
+    <Panel>
+      <Heading>{l('İş, izin ve kıdem bilgilerini düzelt', 'Correct employment, leave and severance')}</Heading>
+      <Muted>{l('İşyerinden teyit ettiğin gerçek bilgileri gir. Hizmet süresi kesintileri varsa otomatik olarak hak kazandırdığı varsayılmaz.', 'Enter employer-confirmed details. Interrupted service is not automatically treated as qualifying.')}</Muted>
+      {field('startedOn', l('İşe giriş (YYYY-AA-GG)', 'Employment start (YYYY-MM-DD)'))}
+      {field('birthDate', l('Doğum tarihi (YYYY-AA-GG)', 'Birth date (YYYY-MM-DD)'))}
+      {field('initialEffectiveFrom', l('İlk bilinen ücretin başlangıcı', 'First known rate effective date'))}
+      {field('balanceDate', l('Teyitli izin bakiyesi tarihi', 'Confirmed leave balance date'))}
+      {field('remainingDays', l('O tarihte kalan izin (gün)', 'Remaining leave on that date (days)'), true)}
+      {field('annualOverride', l('Sözleşmede daha yüksek izin hakkı (boş: yok)', 'Higher contractual leave days (blank: none)'), true)}
+      <Muted>{l('Onay tarihi: ', 'Review date: ')}{date}</Muted>
+      <Option label={l('Bugüne kadar yıllık izin için kesintisiz hak kazandıran hizmet süremi, ücretsiz izinler dahil, işyerinden teyit ettim', 'I confirmed uninterrupted qualifying annual-leave service through today, including unpaid leave')} selected={draft.leaveService} onPress={() => set('leaveService', !draft.leaveService)} />
+      <Option label={l('Bugüne kadar kıdem için kesintisiz hak kazandıran hizmet süremi, ücretsiz izinler dahil, işyerinden teyit ettim', 'I confirmed uninterrupted qualifying severance service through today, including unpaid leave')} selected={draft.severanceService} onPress={() => set('severanceService', !draft.severanceService)} />
+      <Muted>{l('İşyerin bir süreyi hak kazandırmayan süre olarak belirtiyorsa ilgili onayı işaretleme. Uygulama bu süreyi kendiliğinden hesaplamaz.', 'If your employer identifies nonqualifying service, leave that confirmation unchecked. The app does not infer excluded service.')}</Muted>
+      {field('benefits', l('Kıdeme dahil aylık brüt yan hak (boş: bilinmiyor, yoksa 0)', 'Eligible monthly gross benefits (unknown blank, none 0)'), true)}
+      {field('compensationDays', l('Sözleşmedeki kıdem günü/yıl', 'Contractual severance days/year'), true)}
+      <Heading>{l('İlk kurulum ödeme kuralları', 'Initial payment rules')}</Heading>
+      <Muted>{l('Bunlar yalnızca tarihli kural değişikliğinden önceki hesapları etkiler.', 'These affect estimates before the first dated policy revision only.')}</Muted>
+      {([null, 'double_additional', 'double_total_base_paid'] as const).map((value) => (
+        <Option key={value ?? 'unknown'} label={value === null ? l('Tatil mesaisi bilinmiyor', 'Holiday overtime unknown') : value === 'double_additional' ? l('İlave 2 kat', 'Additional 2×') : l('Toplam 2 kat', 'Total 2×')} selected={draft.holidayPolicy === value} onPress={() => set('holidayPolicy', value)} />
+      ))}
+      <Option label={l('İlk kesinti kuralı bilinmiyor', 'Initial deduction rule unknown')} selected={draft.deductionPolicy === null} onPress={() => set('deductionPolicy', null)} />
+      <Option label={l('İlk kesinti: teyitli ücret dakikası', 'Initial deduction: confirmed paid minutes')} selected={draft.deductionPolicy === 'confirmed_paid_minutes'} onPress={() => set('deductionPolicy', 'confirmed_paid_minutes')} />
+      {field('reason', l('Düzeltme nedeni', 'Correction reason'))}
+      <Action label={l('Kaydet', 'Save')} disabled={busy} onPress={save} />
+      <Action label={l('Vazgeç', 'Cancel')} disabled={busy} onPress={onCancel} />
+    </Panel>
+  );
+}
+
 function ReadyEarnings({
   view,
   date,
@@ -818,6 +899,9 @@ function ReadyEarnings({
   const showError = (reason: unknown) => {
     const code = reason instanceof Error ? reason.message : '';
     const messages: Record<string, string> = {
+      INVALID_CORRECTION_REASON: l('Düzeltme nedenini en az 3 karakterle açıkla.', 'Enter a correction reason of at least 3 characters.'),
+      CORRECTION_CONFLICTS_WITH_ENTRIES: l('Yeni işe giriş tarihi mevcut kayıtlarla çelişiyor. Önce ilgili kayıtları kontrol et.', 'The corrected employment start conflicts with existing entries. Review them first.'),
+      FUTURE_OPENING_BALANCE: l('İzin bakiyesi bugünden ileri olamaz.', 'The opening balance cannot be in the future.'),
       NON_INCREASING_RATE_DATE: l(
         'Yeni ücret tarihi son kayıt tarihinden ileri olmalı.',
         'The new rate date must be later than the last recorded date.',
@@ -937,6 +1021,9 @@ function ReadyEarnings({
   const changeField = (field: 'date' | 'hours' | 'minutes', value: string) =>
     setEditor((old) => (old ? { ...old, draft: { ...old.draft, [field]: value } } : null));
   const draft = editor?.draft;
+  if (settings === 'employment') {
+    return <EmploymentCorrectionForm view={view} date={date} busy={busy} onSave={commit} onCancel={() => setSettings(null)} onError={showError} />;
+  }
   if (settings) {
     return (
       <PaySettingsForm
@@ -996,6 +1083,8 @@ function ReadyEarnings({
           disabled={!!editor || busy}
           onPress={() => setSettings('policy')}
         />
+        <Action label={l('Yanlış ücret kaydını düzelt', 'Correct a rate')} disabled={!!editor || busy} onPress={() => setSettings('correct_rate')} />
+        <Action label={l('İş, izin ve kıdem bilgilerini düzelt', 'Correct employment, leave and severance')} disabled={!!editor || busy} onPress={() => setSettings('employment')} />
         {canConfirmBase ? (
           <Action
             label={l('Dönem temel ücretini teyit et', 'Confirm period base pay')}

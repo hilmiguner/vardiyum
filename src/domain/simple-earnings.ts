@@ -38,6 +38,7 @@ export interface SimpleEarningsInputs {
   readonly deductionPolicy: 'confirmed_paid_minutes' | null;
   readonly policyHistory?: readonly SimplePolicyRevision[];
   readonly confirmedBases?: readonly SimplePeriodBase[];
+  readonly serviceReconciledThrough?: string;
 }
 
 type BlockReason =
@@ -216,11 +217,12 @@ export function estimateSimpleDashboard(
     input.leave,
     asOf,
     qualifyingLeaveServiceConfirmed,
+    input.serviceReconciledThrough,
   );
   // A recorded unpaid absence might interrupt qualifying service. Do not
   // silently count it as continuous service even if the initial setup did.
   const unpaidServiceReview = input.leave.some(
-    (row) => row.kind === 'unpaid' && row.date <= asOf,
+    (row) => row.kind === 'unpaid' && row.date <= asOf && (input.serviceReconciledThrough === undefined || row.date > input.serviceReconciledThrough),
   );
   const severance = estimateSimpleSeverance(profile, {
     ...severanceInput,

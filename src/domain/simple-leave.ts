@@ -122,16 +122,18 @@ export function estimateAnnualLeaveBalance(
   entries: readonly SimpleLeaveEntry[],
   asOf: string,
   continuousQualifyingServiceConfirmed: boolean,
+  serviceReconciledThrough?: string,
 ): AnnualLeaveBalance {
   const checked = validateSimpleEmployment(employment);
   checkDate(asOf);
   const rows = validateEntries(checked, entries);
+  if (serviceReconciledThrough !== undefined) checkDate(serviceReconciledThrough);
   if (asOf < checked.leaveBalanceAsOf)
     return { status: 'blocked', reason: 'before_opening_balance' };
   if (
     continuousQualifyingServiceConfirmed !== true ||
     rows.some(
-      (row) => row.kind === 'unpaid' && row.date > checked.leaveBalanceAsOf && row.date <= asOf,
+      (row) => row.kind === 'unpaid' && row.date > checked.leaveBalanceAsOf && row.date <= asOf && (serviceReconciledThrough === undefined || row.date > serviceReconciledThrough),
     )
   )
     return { status: 'blocked', reason: 'service_history' };

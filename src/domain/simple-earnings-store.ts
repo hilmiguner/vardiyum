@@ -9,7 +9,9 @@ import {
   validateSimplePayProfile,
   type SimplePayProfile,
   type SimplePayRate,
+  type SimpleEmployment,
 } from './simple-pay-profile.ts';
+import { calendarOrdinal } from './shift-engine.ts';
 import type { SeveranceInput } from './simple-severance.ts';
 import type { SimpleEarningsInputs } from './simple-earnings.ts';
 import { validateSimplePolicyHistory, type SimplePolicyRevision } from './simple-pay-policy.ts';
@@ -34,6 +36,8 @@ export interface SimpleSetup {
 export type SimpleEarningsChange =
   | { kind: 'setup'; setup: SimpleSetup }
   | { kind: 'raise'; rate: SimplePayRate }
+  | { kind: 'correct_rate'; originalEffectiveFrom: string; rate: SimplePayRate; reason: string }
+  | { kind: 'correct_setup'; employment: SimpleEmployment; initialEffectiveFrom: string; holidayPolicy: HolidayPayPolicy | null; deductionPolicy: 'confirmed_paid_minutes' | null; qualifyingLeaveServiceConfirmed: boolean; severance: Omit<SeveranceInput, 'asOf'>; reviewedOn: string; reason: string }
   | { kind: 'policy'; policy: SimplePolicyRevision }
   | { kind: 'confirm_period_base'; base: SimplePeriodBase }
   | { kind: 'put_overtime'; entry: SimpleOvertimeEntry }
@@ -121,6 +125,11 @@ function remove<T extends { id: string }>(rows: readonly T[], id: string): T[] {
   return rows.filter((row) => row.id !== id);
 }
 
+function validateCorrectionReason(reason: string) {
+  if (typeof reason !== 'string' || reason.trim().length < 3 || reason.length > 300)
+    throw new Error('INVALID_CORRECTION_REASON');
+}
+
 function apply(
   previous: SimpleStoredEarnings | null,
   change: SimpleEarningsChange,
@@ -131,10 +140,46 @@ function apply(
   }
   if (!previous) throw new Error('SIMPLE_SETUP_REQUIRED');
   const inputs = { ...previous.inputs };
+  let qualifyingLeaveServiceConfirmed = previous.qualifyingLeaveServiceConfirmed;
+  let severance = previous.severance;
   switch (change.kind) {
     case 'raise':
       inputs.profile = appendSimplePayRate(inputs.profile, change.rate);
       break;
+    case 'correct_rate': {
+      validateCorrectionReason(change.reason);
+      const index = inputs.profile.rates.findIndex((row) => row.effectiveFrom === change.originalEffectiveFrom);
+      if (index < 0) throw new Error('SIMPLE_RATE_NOT_FOUND');
+      inputs.profile = validateSimplePayProfile({
+        ...inputs.profile,
+        rates: inputs.profile.rates.map((row, i) => i === index ? change.rate : row),
+      });
+      break;
+    }
+    case 'correct_setup': {
+      validateCorrectionReason(change.reason);
+      calendarOrdinal(change.reviewedOn);
+      if (change.employment.leaveBalanceAsOf > change.reviewedOn)
+        throw new Error('FUTURE_OPENING_BALANCE');
+      const checked = validateSetup({
+        profile: { employment: change.employment, rates: inputs.profile.rates.map((row, index) => index === 0 ? { ...row, effectiveFrom: change.initialEffectiveFrom } : row) },
+        holidayPolicy: change.holidayPolicy,
+        deductionPolicy: change.deductionPolicy,
+        qualifyingLeaveServiceConfirmed: change.qualifyingLeaveServiceConfirmed,
+        severance: change.severance,
+      });
+      inputs.profile = checked.inputs.profile;
+      inputs.holidayPolicy = checked.inputs.holidayPolicy;
+      inputs.deductionPolicy = checked.inputs.deductionPolicy;
+      if (inputs.policyHistory)
+        inputs.policyHistory = validateSimplePolicyHistory(inputs.profile.employment.startedOn, inputs.policyHistory);
+      qualifyingLeaveServiceConfirmed = checked.qualifyingLeaveServiceConfirmed;
+      severance = checked.severance;
+      // The user explicitly reconfirmed uninterrupted qualifying service through this date.
+      // No duration of nonqualifying service is inferred.
+      inputs.serviceReconciledThrough = change.reviewedOn;
+      break;
+    }
     case 'policy':
       inputs.policyHistory = validateSimplePolicyHistory(inputs.profile.employment.startedOn, [
         ...(inputs.policyHistory ?? []),
@@ -169,6 +214,23 @@ function apply(
     default:
       throw new Error('INVALID_SIMPLE_CHANGE');
   }
+  if (change.kind === 'put_leave' || change.kind === 'remove_leave') {
+    const id = change.kind === 'put_leave' ? change.entry.id : change.id;
+    const before = previous.inputs.leave.find((row) => row.id === id);
+    const after = inputs.leave.find((row) => row.id === id);
+    if (JSON.stringify(before) !== JSON.stringify(after)) {
+      // Historical changes can invalidate a prior employer review. Never delete the source leave.
+      if ([before, after].some((row) => row?.kind === 'unpaid' && inputs.serviceReconciledThrough !== undefined && row.date <= inputs.serviceReconciledThrough)) {
+        delete inputs.serviceReconciledThrough;
+        qualifyingLeaveServiceConfirmed = false;
+        severance = { ...severance, qualifyingServiceConfirmed: false };
+      }
+      if (previous.inputs.serviceReconciledThrough !== undefined &&
+        [before, after].some((row) => row?.kind === 'annual' && row.date <= inputs.profile.employment.leaveBalanceAsOf)) {
+        qualifyingLeaveServiceConfirmed = false;
+      }
+    }
+  }
   const daily = new Map<string, number>();
   for (const entry of inputs.overtime) {
     if (entry.date < inputs.profile.employment.startedOn)
@@ -187,7 +249,7 @@ function apply(
   );
   if (inputs.leave.some((entry) => daily.has(entry.date)))
     throw new Error('SIMPLE_LEAVE_OVERTIME_CONFLICT');
-  return { ...previous, revision: previous.revision + 1, inputs };
+  return { ...previous, revision: previous.revision + 1, inputs, qualifyingLeaveServiceConfirmed, severance };
 }
 
 /** Replay a contiguous append-only journal; unknown or damaged keys fail closed. */

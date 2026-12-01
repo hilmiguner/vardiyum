@@ -12,7 +12,8 @@ import {
   MIGRATION_7_SQL,
   MIGRATION_8_SQL,
 } from '../src/data/schema.ts';
-import { estimateSimpleEarningsPeriod } from '../src/domain/simple-earnings.ts';
+import { estimateSimpleEarningsPeriod, estimateSimpleDashboard } from '../src/domain/simple-earnings.ts';
+import { buildEmploymentCorrection, buildRateCorrection, employmentCorrectionDraft } from '../src/domain/simple-correction-view.ts';
 import { confirmSimplePeriodBase } from '../src/domain/simple-period-base.ts';
 import { customPayPeriodBounds } from '../src/domain/pay-period.ts';
 import {
@@ -800,5 +801,109 @@ test('stale settings form cannot overwrite a newer journal revision', async (t) 
     () => appendSimpleEarningsChange(store(db), 1, change),
     /STALE_SIMPLE_REVISION/,
   );
+  assert.deepEqual(rows(db), before);
+});
+
+const reviewDate = '2026-08-02';
+const dashboard = (saved) => estimateSimpleDashboard(saved.inputs, reviewDate, 1, saved.qualifyingLeaveServiceConfirmed, saved.severance);
+const correctionDraft = (saved) => ({ ...employmentCorrectionDraft(saved), reason: 'Employer records checked', leaveService: true, severanceService: true });
+
+test('historical rate correction keeps original journal and only reprices affected rates', async (t) => {
+  const db = fixture(t);
+  await appendSimpleEarningsChange(store(db), 0, setup);
+  const raised = await appendSimpleEarningsChange(store(db), 1, { kind: 'raise', rate: { ...rate, effectiveFrom: '2026-08-01', netMinorUnits: 5_400_000, grossMinorUnits: 8_100_000 } });
+  const originals = rows(db).filter((row) => row.key.includes('event:'));
+  const change = buildRateCorrection(raised, rate.effectiveFrom, { ...rateDraft(rate, rate.effectiveFrom), net: '46000' }, 'Incorrect initial amount', reviewDate);
+  const saved = await appendSimpleEarningsChange(store(db), 2, change);
+  assert.equal(estimateSimpleEarningsPeriod(saved.inputs, '2026-07', 1).total.netMinorUnits, 4_600_000);
+  assert.equal(estimateSimpleEarningsPeriod(saved.inputs, '2026-08', 1).total.netMinorUnits, 5_400_000);
+  assert.deepEqual(rows(db).filter((row) => originals.some((old) => old.key === row.key)), originals);
+  assert.deepEqual(await readSimpleEarnings(store(db)), saved);
+});
+
+test('historical correction rejects unknown rate, blank reason and invalid date order', async (t) => {
+  const db = fixture(t);
+  await appendSimpleEarningsChange(store(db), 0, setup);
+  const saved = await appendSimpleEarningsChange(store(db), 1, { kind: 'raise', rate: { ...rate, effectiveFrom: '2026-08-01' } });
+  const before = rows(db);
+  assert.throws(() => buildRateCorrection(saved, 'missing', rateDraft(rate, rate.effectiveFrom), 'Reason', reviewDate), /SIMPLE_RATE_NOT_FOUND/);
+  assert.throws(() => buildRateCorrection(saved, rate.effectiveFrom, rateDraft(rate, rate.effectiveFrom), ' ', reviewDate), /INVALID_CORRECTION_REASON/);
+  assert.throws(() => buildRateCorrection(saved, '2026-08-01', rateDraft(rate, rate.effectiveFrom), 'Reason', reviewDate), /NON_INCREASING_RATE_DATE/);
+  assert.deepEqual(rows(db), before);
+});
+
+test('correcting a rate invalidates a dependent confirmed transition base', async (t) => {
+  const db = fixture(t);
+  await appendSimpleEarningsChange(store(db), 0, setup);
+  const raised = await appendSimpleEarningsChange(store(db), 1, { kind: 'raise', rate: { ...rate, effectiveFrom: '2026-07-15' } });
+  const confirmed = await appendSimpleEarningsChange(store(db), 2, buildPeriodBaseChange(raised, julyPeriod, '45000', '67500', '225'));
+  const saved = await appendSimpleEarningsChange(store(db), 3, buildRateCorrection(confirmed, rate.effectiveFrom, { ...rateDraft(rate, rate.effectiveFrom), net: '46000' }, 'Corrected pay', reviewDate));
+  assert.equal(estimateSimpleEarningsPeriod(saved.inputs, '2026-07', 1).reason, 'stale_period_base');
+});
+
+test('employer-reviewed continuous service and updated balance unblock estimates without deleting unpaid leave', async (t) => {
+  const db = fixture(t);
+  await appendSimpleEarningsChange(store(db), 0, setup);
+  const unpaid = await appendSimpleEarningsChange(store(db), 1, putLeave());
+  assert.equal(dashboard(unpaid).annualLeave.reason, 'service_history');
+  assert.equal(dashboard(unpaid).severance.reason, 'service_history');
+  const draft = { ...correctionDraft(unpaid), balanceDate: reviewDate, remainingDays: '17', benefits: '1000' };
+  const saved = await appendSimpleEarningsChange(store(db), 2, buildEmploymentCorrection(unpaid, draft, reviewDate));
+  assert.equal(dashboard(saved).annualLeave.remainingDays, 17);
+  assert.equal(dashboard(saved).severance.status, 'estimated');
+  assert.equal(saved.severance.monthlyBenefitsMinorUnits, 100_000);
+  assert.deepEqual(saved.inputs.leave, unpaid.inputs.leave);
+  assert.equal(estimateSimpleEarningsPeriod(saved.inputs, '2026-07', 1).total.netMinorUnits, 4_340_000);
+  assert.deepEqual(await readSimpleEarnings(store(db)), saved);
+});
+
+test('new or edited unpaid leave invalidates service confirmation, not wages', async (t) => {
+  const db = fixture(t);
+  await appendSimpleEarningsChange(store(db), 0, setup);
+  const unpaid = await appendSimpleEarningsChange(store(db), 1, putLeave());
+  const reviewed = await appendSimpleEarningsChange(store(db), 2, buildEmploymentCorrection(unpaid, correctionDraft(unpaid), reviewDate));
+  const edited = await appendSimpleEarningsChange(store(db), 3, { ...putLeave(), entry: { ...putLeave().entry, unpaidMinutes: 240 } });
+  assert.equal(edited.inputs.serviceReconciledThrough, undefined);
+  assert.equal(dashboard(edited).annualLeave.reason, 'service_history');
+  assert.equal(dashboard(edited).severance.reason, 'service_history');
+  assert.equal(estimateSimpleEarningsPeriod(edited.inputs, '2026-07', 1).total.netMinorUnits, 4_420_000);
+  assert.equal(reviewed.inputs.serviceReconciledThrough, reviewDate);
+});
+
+test('opening balance review is invalidated by a newly recorded historical annual leave day', async (t) => {
+  const db = fixture(t);
+  const initial = await appendSimpleEarningsChange(store(db), 0, setup);
+  const reviewed = await appendSimpleEarningsChange(store(db), 1, buildEmploymentCorrection(initial, { ...correctionDraft(initial), balanceDate: reviewDate, remainingDays: '12' }, reviewDate));
+  assert.equal(dashboard(reviewed).annualLeave.remainingDays, 12);
+  const changed = await appendSimpleEarningsChange(store(db), 2, { kind: 'put_leave', entry: { id: 'annual1', date: '2026-07-04', kind: 'annual', unpaidMinutes: null } });
+  assert.equal(dashboard(changed).annualLeave.reason, 'service_history');
+  assert.equal(dashboard(changed).severance.status, 'estimated');
+});
+
+test('setup correction rejects conflicting employment and can change initial date atomically', async (t) => {
+  const db = fixture(t);
+  const initial = await appendSimpleEarningsChange(store(db), 0, setup);
+  const corrected = await appendSimpleEarningsChange(store(db), 1, buildEmploymentCorrection(initial, { ...correctionDraft(initial), startedOn: '2026-02-01', initialEffectiveFrom: '2026-02-01', balanceDate: '2026-02-01' }, reviewDate));
+  assert.equal(corrected.inputs.profile.employment.startedOn, '2026-02-01');
+  assert.equal(corrected.inputs.profile.rates[0].effectiveFrom, '2026-02-01');
+  const saved = await appendSimpleEarningsChange(store(db), 2, putOvertime());
+  const before = rows(db);
+  assert.throws(() => buildEmploymentCorrection(saved, { ...correctionDraft(saved), startedOn: '2026-08-01', initialEffectiveFrom: '2026-08-01', balanceDate: reviewDate }, reviewDate), /CORRECTION_CONFLICTS_WITH_ENTRIES/);
+  assert.deepEqual(rows(db), before);
+});
+
+test('correction form leaves service unconfirmed by default and rejects stale submission atomically', async (t) => {
+  const db = fixture(t);
+  const initial = await appendSimpleEarningsChange(store(db), 0, setup);
+  const draft = employmentCorrectionDraft(initial);
+  assert.equal(draft.leaveService, false);
+  assert.equal(draft.severanceService, false);
+  const change = buildEmploymentCorrection(initial, { ...draft, reason: 'Uncertain service' }, reviewDate);
+  const saved = await appendSimpleEarningsChange(store(db), 1, change);
+  assert.equal(dashboard(saved).severance.reason, 'service_history');
+  assert.equal(dashboard(saved).annualLeave.reason, 'service_history');
+  const before = rows(db);
+  await assert.rejects(() => appendSimpleEarningsChange(store(db), 1, change), /STALE_SIMPLE_REVISION/);
+  await assert.rejects(() => appendSimpleEarningsChange(store(db, true), 2, change), /INJECTED_HEAD_FAILURE/);
   assert.deepEqual(rows(db), before);
 });
