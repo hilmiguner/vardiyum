@@ -12,6 +12,12 @@ import {
 } from './simple-pay-profile.ts';
 import type { SeveranceInput } from './simple-severance.ts';
 import type { SimpleEarningsInputs } from './simple-earnings.ts';
+import { validateSimplePolicyHistory, type SimplePolicyRevision } from './simple-pay-policy.ts';
+import {
+  simplePeriodBaseSource,
+  validateSimplePeriodBase,
+  type SimplePeriodBase,
+} from './simple-period-base.ts';
 
 export const SIMPLE_EARNINGS_PREFIX = 'simple_earnings_v1:';
 const HEAD = SIMPLE_EARNINGS_PREFIX + 'head';
@@ -28,6 +34,8 @@ export interface SimpleSetup {
 export type SimpleEarningsChange =
   | { kind: 'setup'; setup: SimpleSetup }
   | { kind: 'raise'; rate: SimplePayRate }
+  | { kind: 'policy'; policy: SimplePolicyRevision }
+  | { kind: 'confirm_period_base'; base: SimplePeriodBase }
   | { kind: 'put_overtime'; entry: SimpleOvertimeEntry }
   | { kind: 'put_leave'; entry: SimpleLeaveEntry }
   | { kind: 'remove_overtime'; id: string }
@@ -127,6 +135,25 @@ function apply(
     case 'raise':
       inputs.profile = appendSimplePayRate(inputs.profile, change.rate);
       break;
+    case 'policy':
+      inputs.policyHistory = validateSimplePolicyHistory(inputs.profile.employment.startedOn, [
+        ...(inputs.policyHistory ?? []),
+        change.policy,
+      ]);
+      break;
+    case 'confirm_period_base': {
+      const base = validateSimplePeriodBase(change.base);
+      const source = simplePeriodBaseSource(inputs.profile, base.periodKey, base.startDay);
+      if (source === null || source !== base.sourceSignature)
+        throw new Error('STALE_SIMPLE_PERIOD_BASE');
+      inputs.confirmedBases = [
+        ...(inputs.confirmedBases ?? []).filter(
+          (row) => row.periodKey !== base.periodKey || row.startDay !== base.startDay,
+        ),
+        base,
+      ];
+      break;
+    }
     case 'put_overtime':
       inputs.overtime = upsert(inputs.overtime, validateSimpleOvertimeEntry(change.entry));
       break;

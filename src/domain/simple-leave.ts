@@ -1,6 +1,11 @@
 import { customPayPeriodBounds } from './pay-period.ts';
 import { calendarOrdinal } from './shift-engine.ts';
 import {
+  simplePolicyOn,
+  validateSimplePolicyHistory,
+  type SimplePolicyRevision,
+} from './simple-pay-policy.ts';
+import {
   simplePayRateOn,
   validateSimpleEmployment,
   validateSimplePayProfile,
@@ -185,11 +190,13 @@ export function estimateSimpleLeaveDeduction(
   startDay: number,
   entries: readonly SimpleLeaveEntry[],
   deductionPolicy: 'confirmed_paid_minutes' | null,
+  policyHistory: readonly SimplePolicyRevision[] = [],
 ): SimpleLeaveDeduction {
   const checked = validateSimplePayProfile(profile);
   const bounds = customPayPeriodBounds(periodKey, startDay);
   if (deductionPolicy !== null && deductionPolicy !== 'confirmed_paid_minutes')
     throw new Error('INVALID_DEDUCTION_POLICY');
+  const history = validateSimplePolicyHistory(checked.employment.startedOn, policyHistory);
   const rows = validateEntries(checked.employment, entries);
   const groups = new Map<string, { rate: SimplePayRate; minutes: number }>();
   for (const row of rows) {
@@ -199,7 +206,9 @@ export function estimateSimpleLeaveDeduction(
       row.date >= bounds.endExclusiveDate
     )
       continue;
-    if (deductionPolicy === null) return { status: 'blocked', reason: 'deduction_policy' };
+    const dated = simplePolicyOn(history, row.date);
+    if ((dated ? dated.deductionPolicy : deductionPolicy) === null)
+      return { status: 'blocked', reason: 'deduction_policy' };
     const rate = simplePayRateOn(checked, row.date);
     if (!rate) return { status: 'blocked', reason: 'missing_rate' };
     if (rate.unit === 'monthly' && rate.paidMonthlyMinutes === null)

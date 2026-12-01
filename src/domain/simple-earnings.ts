@@ -23,6 +23,12 @@ import {
   type SeveranceInput,
 } from './simple-severance.ts';
 import { calendarOrdinal } from './shift-engine.ts';
+import type { SimplePolicyRevision } from './simple-pay-policy.ts';
+import {
+  simplePeriodBaseSource,
+  validateSimplePeriodBase,
+  type SimplePeriodBase,
+} from './simple-period-base.ts';
 
 export interface SimpleEarningsInputs {
   readonly profile: SimplePayProfile;
@@ -30,12 +36,15 @@ export interface SimpleEarningsInputs {
   readonly leave: readonly SimpleLeaveEntry[];
   readonly holidayPolicy: HolidayPayPolicy | null;
   readonly deductionPolicy: 'confirmed_paid_minutes' | null;
+  readonly policyHistory?: readonly SimplePolicyRevision[];
+  readonly confirmedBases?: readonly SimplePeriodBase[];
 }
 
 type BlockReason =
   | 'partial_employment_period'
   | 'missing_rate'
   | 'rate_transition'
+  | 'stale_period_base'
   | 'missing_paid_hours'
   | 'holiday_policy'
   | 'deduction_policy'
@@ -49,7 +58,7 @@ export type SimpleEarningsReport =
       status: 'estimated';
       periodKey: string;
       startDay: number;
-      basis: 'full_period_known_rates_not_payroll';
+      basis: 'full_period_known_rates_not_payroll' | 'confirmed_period_base_not_payroll';
       currency: 'TRY';
       base: SimpleOvertimeAmount;
       extra: SimpleOvertimeAmount;
@@ -71,7 +80,7 @@ const MAX_MONEY = 1_000_000_000_000n;
  * Full agreed period estimate, with explicitly entered period records only.
  * No legacy work, statutory tax calculation, automatic proration or severance.
  * Mid-period salary changes and partial employment require a separately
- * confirmed period base (not implemented by this full-period estimator).
+ * confirmed period base, never a guessed calendar-day proration.
  */
 export function estimateSimpleEarningsPeriod(
   input: SimpleEarningsInputs,
@@ -94,6 +103,7 @@ export function estimateSimpleEarningsPeriod(
     startDay,
     input.overtime,
     input.holidayPolicy,
+    input.policyHistory,
   );
   const deduction = estimateSimpleLeaveDeduction(
     profile,
@@ -101,21 +111,40 @@ export function estimateSimpleEarningsPeriod(
     startDay,
     input.leave,
     input.deductionPolicy,
+    input.policyHistory,
   );
 
-  if (profile.employment.startedOn > bounds.startDate)
+  const partial = profile.employment.startedOn > bounds.startDate;
+  if (profile.employment.startedOn >= bounds.endExclusiveDate)
     return block('partial_employment_period');
-  const rate = simplePayRateOn(profile, bounds.startDate);
-  if (!rate) return block('missing_rate');
-  if (
-    profile.rates.some(
-      (row) => row.effectiveFrom > bounds.startDate && inPeriod(row.effectiveFrom),
-    )
-  )
-    return block('rate_transition');
-
-  const base = estimateSimpleMonthlyBase(rate);
-  if (base.status !== 'estimated') return block('missing_paid_hours');
+  const openingDate = partial ? profile.employment.startedOn : bounds.startDate;
+  const rate = simplePayRateOn(profile, openingDate);
+  if (!rate) return block(partial ? 'partial_employment_period' : 'missing_rate');
+  const transition = profile.rates.some(
+    (row) => row.effectiveFrom > openingDate && inPeriod(row.effectiveFrom),
+  );
+  let base: SimpleOvertimeAmount;
+  let paidMinutes = rate.paidMonthlyMinutes;
+  let basis: 'full_period_known_rates_not_payroll' | 'confirmed_period_base_not_payroll' =
+    'full_period_known_rates_not_payroll';
+  const confirmations = (input.confirmedBases ?? []).map(validateSimplePeriodBase);
+  const keys = confirmations.map((row) => row.periodKey + ':' + row.startDay);
+  if (new Set(keys).size !== keys.length) throw new Error('DUPLICATE_SIMPLE_PERIOD_BASE');
+  if (partial || transition) {
+    const confirmed = confirmations.find(
+      (row) => row.periodKey === periodKey && row.startDay === startDay,
+    );
+    if (!confirmed) return block(partial ? 'partial_employment_period' : 'rate_transition');
+    if (confirmed.sourceSignature !== simplePeriodBaseSource(profile, periodKey, startDay))
+      return block('stale_period_base');
+    base = confirmed;
+    paidMinutes = confirmed.paidMinutes;
+    basis = 'confirmed_period_base_not_payroll';
+  } else {
+    const estimated = estimateSimpleMonthlyBase(rate);
+    if (estimated.status !== 'estimated') return block('missing_paid_hours');
+    base = estimated;
+  }
   if (overtime.status !== 'estimated') return block(overtime.reason);
   if (deduction.status !== 'estimated') return block(deduction.reason);
 
@@ -131,7 +160,7 @@ export function estimateSimpleEarningsPeriod(
     .filter((row) => inPeriod(row.date) && row.kind === 'unpaid')
     .reduce((sum, row) => sum + row.unpaidMinutes!, 0);
   if (
-    (rate.paidMonthlyMinutes !== null && unpaidMinutes > rate.paidMonthlyMinutes) ||
+    (paidMinutes !== null && unpaidMinutes > paidMinutes) ||
     deduction.netMinorUnits > base.netMinorUnits ||
     deduction.grossMinorUnits > base.grossMinorUnits
   )
@@ -151,7 +180,7 @@ export function estimateSimpleEarningsPeriod(
     status: 'estimated',
     periodKey,
     startDay,
-    basis: 'full_period_known_rates_not_payroll',
+    basis,
     currency: 'TRY',
     base: { netMinorUnits: base.netMinorUnits, grossMinorUnits: base.grossMinorUnits },
     extra: overtime.extra,

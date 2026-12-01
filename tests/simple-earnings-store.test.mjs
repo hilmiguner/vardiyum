@@ -13,6 +13,7 @@ import {
   MIGRATION_8_SQL,
 } from '../src/data/schema.ts';
 import { estimateSimpleEarningsPeriod } from '../src/domain/simple-earnings.ts';
+import { confirmSimplePeriodBase } from '../src/domain/simple-period-base.ts';
 import {
   appendSimpleEarningsChange,
   readSimpleEarnings,
@@ -234,4 +235,152 @@ test('lookalike namespace is not read or changed', async (t) => {
       .value,
     'bad',
   );
+});
+
+test('midperiod raise requires confirmed base and prices overtime at each dated rate', async (t) => {
+  const db = fixture(t);
+  await appendSimpleEarningsChange(store(db), 0, setup);
+  const raised = await appendSimpleEarningsChange(store(db), 1, {
+    kind: 'raise',
+    rate: {
+      ...rate,
+      effectiveFrom: '2026-07-15',
+      netMinorUnits: 5_400_000,
+      grossMinorUnits: 8_100_000,
+    },
+  });
+  assert.equal(estimateSimpleEarningsPeriod(raised.inputs, '2026-07', 1).reason, 'rate_transition');
+  const base = confirmSimplePeriodBase(raised.inputs.profile, '2026-07', 1, {
+    netMinorUnits: 4_950_000,
+    grossMinorUnits: 7_425_000,
+    paidMinutes: 13_500,
+  });
+  await appendSimpleEarningsChange(store(db), 2, { kind: 'confirm_period_base', base });
+  await appendSimpleEarningsChange(store(db), 3, putOvertime(60, 'early', '2026-07-14'));
+  const saved = await appendSimpleEarningsChange(store(db), 4, putOvertime(60, 'late', '2026-07-15'));
+  const result = estimateSimpleEarningsPeriod(saved.inputs, '2026-07', 1);
+  assert.equal(result.basis, 'confirmed_period_base_not_payroll');
+  assert.equal(result.total.netMinorUnits, 5_016_000);
+  assert.deepEqual(await readSimpleEarnings(store(db)), saved);
+});
+
+test('confirmed partial employment base never leaks into an earlier or full period', async (t) => {
+  const db = fixture(t);
+  const partial = {
+    ...setup,
+    setup: {
+      ...setup.setup,
+      profile: {
+        employment: {
+          ...setup.setup.profile.employment,
+          startedOn: '2026-07-15',
+          leaveBalanceAsOf: '2026-07-15',
+        },
+        rates: [{ ...rate, effectiveFrom: '2026-07-15' }],
+      },
+    },
+  };
+  const initial = await appendSimpleEarningsChange(store(db), 0, partial);
+  const base = confirmSimplePeriodBase(initial.inputs.profile, '2026-07', 1, {
+    netMinorUnits: 2_250_000,
+    grossMinorUnits: 3_375_000,
+    paidMinutes: 6750,
+  });
+  const saved = await appendSimpleEarningsChange(store(db), 1, { kind: 'confirm_period_base', base });
+  assert.equal(estimateSimpleEarningsPeriod(saved.inputs, '2026-06', 1).reason, 'partial_employment_period');
+  assert.equal(estimateSimpleEarningsPeriod(saved.inputs, '2026-07', 1).total.netMinorUnits, 2_250_000);
+  assert.equal(estimateSimpleEarningsPeriod(saved.inputs, '2026-08', 1).total.netMinorUnits, 4_500_000);
+});
+
+test('new overlapping rate invalidates old confirmation but a later period raise does not', async (t) => {
+  const db = fixture(t);
+  await appendSimpleEarningsChange(store(db), 0, setup);
+  const raised = await appendSimpleEarningsChange(store(db), 1, {
+    kind: 'raise', rate: { ...rate, effectiveFrom: '2026-07-10' },
+  });
+  const base = confirmSimplePeriodBase(raised.inputs.profile, '2026-07', 1, {
+    netMinorUnits: 4_500_000, grossMinorUnits: 6_750_000, paidMinutes: 13_500,
+  });
+  await appendSimpleEarningsChange(store(db), 2, { kind: 'confirm_period_base', base });
+  const overlap = await appendSimpleEarningsChange(store(db), 3, {
+    kind: 'raise', rate: { ...rate, effectiveFrom: '2026-07-20' },
+  });
+  assert.equal(estimateSimpleEarningsPeriod(overlap.inputs, '2026-07', 1).reason, 'stale_period_base');
+  const next = confirmSimplePeriodBase(overlap.inputs.profile, '2026-07', 1, base);
+  await appendSimpleEarningsChange(store(db), 4, { kind: 'confirm_period_base', base: next });
+  const later = await appendSimpleEarningsChange(store(db), 5, {
+    kind: 'raise', rate: { ...rate, effectiveFrom: '2026-08-01' },
+  });
+  assert.equal(estimateSimpleEarningsPeriod(later.inputs, '2026-07', 1).status, 'estimated');
+});
+
+test('confirmation is isolated by period start day, and cannot override ordinary full base', async (t) => {
+  const db = fixture(t);
+  const initial = await appendSimpleEarningsChange(store(db), 0, setup);
+  const amounts = { netMinorUnits: 1, grossMinorUnits: 2, paidMinutes: 60 };
+  assert.throws(() => confirmSimplePeriodBase(initial.inputs.profile, '2026-07', 1, amounts), /SIMPLE_PERIOD_BASE_NOT_APPLICABLE/);
+  const raised = await appendSimpleEarningsChange(store(db), 1, {
+    kind: 'raise', rate: { ...rate, effectiveFrom: '2026-08-01' },
+  });
+  const base = confirmSimplePeriodBase(raised.inputs.profile, '2026-07', 26, amounts);
+  const saved = await appendSimpleEarningsChange(store(db), 2, { kind: 'confirm_period_base', base });
+  assert.equal(estimateSimpleEarningsPeriod(saved.inputs, '2026-07', 26).total.netMinorUnits, 1);
+  assert.equal(estimateSimpleEarningsPeriod(saved.inputs, '2026-07', 1).total.netMinorUnits, 4_500_000);
+});
+
+test('forged and invalid confirmed base writes rollback, deductions respect confirmed minutes', async (t) => {
+  const db = fixture(t);
+  await appendSimpleEarningsChange(store(db), 0, setup);
+  const raised = await appendSimpleEarningsChange(store(db), 1, {
+    kind: 'raise', rate: { ...rate, effectiveFrom: '2026-07-15' },
+  });
+  const base = confirmSimplePeriodBase(raised.inputs.profile, '2026-07', 1, {
+    netMinorUnits: 4_500_000, grossMinorUnits: 6_750_000, paidMinutes: 60,
+  });
+  const before = rows(db);
+  await assert.rejects(() => appendSimpleEarningsChange(store(db), 2, {
+    kind: 'confirm_period_base', base: { ...base, sourceSignature: 'forged' },
+  }), /STALE_SIMPLE_PERIOD_BASE/);
+  await assert.rejects(() => appendSimpleEarningsChange(store(db), 2, {
+    kind: 'confirm_period_base', base: { ...base, netMinorUnits: -1 },
+  }), /INVALID_SIMPLE_PERIOD_BASE/);
+  assert.deepEqual(rows(db), before);
+  await appendSimpleEarningsChange(store(db), 2, { kind: 'confirm_period_base', base });
+  const saved = await appendSimpleEarningsChange(store(db), 3, putLeave());
+  assert.equal(estimateSimpleEarningsPeriod(saved.inputs, '2026-07', 1).reason, 'deduction_exceeds_base');
+});
+
+test('holiday policy revision prices each date without repricing earlier entries', async (t) => {
+  const db = fixture(t);
+  await appendSimpleEarningsChange(store(db), 0, setup);
+  await appendSimpleEarningsChange(store(db), 1, {
+    kind: 'policy', policy: { effectiveFrom: '2026-07-15', holidayPolicy: 'double_total_base_paid', deductionPolicy: 'confirmed_paid_minutes' },
+  });
+  await appendSimpleEarningsChange(store(db), 2, {
+    kind: 'put_overtime', entry: { id: 'before', date: '2026-07-14', kind: 'holiday', minutes: 60 },
+  });
+  const saved = await appendSimpleEarningsChange(store(db), 3, {
+    kind: 'put_overtime', entry: { id: 'after', date: '2026-07-15', kind: 'holiday', minutes: 60 },
+  });
+  assert.equal(estimateSimpleEarningsPeriod(saved.inputs, '2026-07', 1).holiday.netMinorUnits, 60_000);
+  assert.deepEqual(await readSimpleEarnings(store(db)), saved);
+});
+
+test('explicit null policy blocks only applicable dated entries, invalid revision writes nothing', async (t) => {
+  const db = fixture(t);
+  await appendSimpleEarningsChange(store(db), 0, setup);
+  await appendSimpleEarningsChange(store(db), 1, putLeave('2026-07-03'));
+  const saved = await appendSimpleEarningsChange(store(db), 2, {
+    kind: 'policy', policy: { effectiveFrom: '2026-08-01', holidayPolicy: null, deductionPolicy: null },
+  });
+  assert.equal(estimateSimpleEarningsPeriod(saved.inputs, '2026-07', 1).total.netMinorUnits, 4_340_000);
+  const before = rows(db);
+  await assert.rejects(() => appendSimpleEarningsChange(store(db), 3, {
+    kind: 'policy', policy: { effectiveFrom: '2026-07-01', holidayPolicy: null, deductionPolicy: null },
+  }), /INVALID_SIMPLE_POLICY_HISTORY/);
+  assert.deepEqual(rows(db), before);
+  const later = await appendSimpleEarningsChange(store(db), 3, {
+    kind: 'put_leave', entry: { id: 'later', date: '2026-08-02', kind: 'unpaid', unpaidMinutes: 60 },
+  });
+  assert.equal(estimateSimpleEarningsPeriod(later.inputs, '2026-08', 1).reason, 'deduction_policy');
 });

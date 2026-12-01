@@ -1,6 +1,12 @@
 import { customPayPeriodBounds } from './pay-period.ts';
 import { calendarOrdinal } from './shift-engine.ts';
 import {
+  simplePolicyOn,
+  validateSimplePolicyHistory,
+  type SimplePolicyRevision,
+  type HolidayPayPolicy,
+} from './simple-pay-policy.ts';
+import {
   simplePayRateOn,
   validateSimplePayProfile,
   type SimplePayProfile,
@@ -8,7 +14,7 @@ import {
 } from './simple-pay-profile.ts';
 
 export type SimpleOvertimeKind = 'extra' | 'holiday';
-export type HolidayPayPolicy = 'double_additional' | 'double_total_base_paid';
+export type { HolidayPayPolicy } from './simple-pay-policy.ts';
 
 export interface SimpleOvertimeEntry {
   readonly id: string;
@@ -88,6 +94,7 @@ export function estimateSimpleOvertime(
   startDay: number,
   entries: readonly SimpleOvertimeEntry[],
   holidayPolicy: HolidayPayPolicy | null,
+  policyHistory: readonly SimplePolicyRevision[] = [],
 ): SimpleOvertimeReport {
   const checked = validateSimplePayProfile(profile);
   const bounds = customPayPeriodBounds(periodKey, startDay);
@@ -98,11 +105,12 @@ export function estimateSimpleOvertime(
   )
     throw new Error('INVALID_HOLIDAY_PAY_POLICY');
 
+  const history = validateSimplePolicyHistory(checked.employment.startedOn, policyHistory);
   const seen = new Set<string>();
   const dailyMinutes = new Map<string, number>();
   const groups = new Map<
     string,
-    { rate: SimplePayRate; kind: SimpleOvertimeKind; minutes: number }
+    { rate: SimplePayRate; kind: SimpleOvertimeKind; minutes: number; multiplier: number }
   >();
   for (const raw of entries) {
     const entry = validateSimpleOvertimeEntry(raw);
@@ -118,13 +126,17 @@ export function estimateSimpleOvertime(
     if (!rate) return { status: 'blocked', reason: 'missing_rate' };
     if (rate.unit === 'monthly' && rate.paidMonthlyMinutes === null)
       return { status: 'blocked', reason: 'missing_paid_hours' };
-    if (entry.kind === 'holiday' && holidayPolicy === null)
+    const dated = simplePolicyOn(history, entry.date);
+    const policy = dated ? dated.holidayPolicy : holidayPolicy;
+    if (entry.kind === 'holiday' && policy === null)
       return { status: 'blocked', reason: 'holiday_policy' };
-    const key = rate.effectiveFrom + ':' + entry.kind;
+    const multiplier = entry.kind === 'extra' ? 3 : policy === 'double_total_base_paid' ? 1 : 2;
+    const key = rate.effectiveFrom + ':' + entry.kind + ':' + multiplier;
     const previous = groups.get(key);
     groups.set(key, {
       rate,
       kind: entry.kind,
+      multiplier,
       minutes: (previous?.minutes ?? 0) + entry.minutes,
     });
   }
@@ -136,8 +148,7 @@ export function estimateSimpleOvertime(
       extra = add(extra, amount(group.rate, group.minutes, 3, 2));
     } else {
       // A 2x total including a base day already paid adds only 1x.
-      const multiplier = holidayPolicy === 'double_total_base_paid' ? 1 : 2;
-      holiday = add(holiday, amount(group.rate, group.minutes, multiplier, 1));
+      holiday = add(holiday, amount(group.rate, group.minutes, group.multiplier, 1));
     }
   }
 
