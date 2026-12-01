@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
+import { Buffer } from 'node:buffer';
+import { utf8ByteLength } from '../src/domain/utf8-size.ts';
 
 import {
   INITIAL_SCHEMA,
@@ -42,6 +44,10 @@ import {
   appendSimpleEarningsChange,
   readSimpleEarnings,
   SIMPLE_EARNINGS_PREFIX,
+  SIMPLE_JOURNAL_MAX_BACKUP_BYTES,
+  SIMPLE_JOURNAL_MAX_EVENTS,
+  simpleJournalBackupBytes,
+  decodeSimpleEarningsJournal,
 } from '../src/domain/simple-earnings-store.ts';
 
 const rate = {
@@ -1070,4 +1076,96 @@ test('correction form leaves service unconfirmed by default and rejects stale su
     /INJECTED_HEAD_FAILURE/,
   );
   assert.deepEqual(rows(db), before);
+});
+
+test('journal backup budget counts actual escaped UTF-8 row bytes, not raw event characters', () => {
+  const sample = [
+    { key: SIMPLE_EARNINGS_PREFIX + 'head', value: '2' },
+    { key: SIMPLE_EARNINGS_PREFIX + 'event:00000001', value: JSON.stringify({ reason: 'İşçi 🌙 \\ " açıklama\n' }) },
+    { key: 'legacy', value: 'ignored' },
+  ];
+  const expected = Buffer.byteLength(JSON.stringify(sample.slice(0, 2).map((row) => [row.key, row.value])), 'utf8');
+  assert.equal(simpleJournalBackupBytes(sample), expected);
+  assert.equal(utf8ByteLength('Türkçe 🌙 界'), Buffer.byteLength('Türkçe 🌙 界'));
+  assert.throws(() => utf8ByteLength(String.fromCharCode(0xd800)), /INVALID_UTF8_SURROGATE/);
+});
+
+const journalKey = (revision) => SIMPLE_EARNINGS_PREFIX + 'event:' + String(revision).padStart(8, '0');
+const journalHead = SIMPLE_EARNINGS_PREFIX + 'head';
+function seedJournalRows(db, changes) {
+  const insert = db.prepare('INSERT INTO app_settings(key,value) VALUES(?,?)');
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    changes.forEach((change, i) => insert.run(journalKey(i + 1), JSON.stringify(change)));
+    insert.run(journalHead, String(changes.length));
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+test('capacity rejection leaves exact existing event and head bytes unchanged', async (t) => {
+  const db = fixture(t);
+  // Legacy-valid event shape with unused payload simulates a heavily edited history.
+  const padded = { ...putOvertime(), oldMetadata: 'x'.repeat(28_000) };
+  const changes = [setup];
+  const projected = (next) => [
+    ...next.map((change, i) => ({ key: journalKey(i + 1), value: JSON.stringify(change) })),
+    { key: journalHead, value: String(next.length) },
+  ];
+  while (simpleJournalBackupBytes(projected([...changes, padded])) <= SIMPLE_JOURNAL_MAX_BACKUP_BYTES)
+    changes.push(padded);
+  seedJournalRows(db, changes);
+  const before = rows(db);
+  const current = await readSimpleEarnings(store(db));
+  assert.equal(current.revision, changes.length);
+  assert.ok(simpleJournalBackupBytes(before) <= SIMPLE_JOURNAL_MAX_BACKUP_BYTES);
+  await assert.rejects(() => appendSimpleEarningsChange(store(db), current.revision, padded), /SIMPLE_JOURNAL_BACKUP_LIMIT/);
+  assert.deepEqual(rows(db), before);
+  assert.deepEqual(await readSimpleEarnings(store(db)), current);
+});
+
+test('old valid oversized journal remains readable, never silently truncated or rewritten', async (t) => {
+  const db = fixture(t);
+  const padded = { ...putOvertime(), oldMetadata: 'x'.repeat(28_000) };
+  seedJournalRows(db, [setup, ...Array(74).fill(padded)]);
+  const before = rows(db);
+  assert.ok(simpleJournalBackupBytes(before) > SIMPLE_JOURNAL_MAX_BACKUP_BYTES);
+  const saved = await readSimpleEarnings(store(db));
+  assert.equal(saved.revision, 75);
+  assert.equal(saved.inputs.overtime.length, 1);
+  await assert.rejects(() => appendSimpleEarningsChange(store(db), 75, putOvertime(61)), /SIMPLE_JOURNAL_BACKUP_LIMIT/);
+  assert.deepEqual(rows(db), before);
+});
+
+test('10,000 revision limit rejects writes without damaging readable history', async (t) => {
+  const db = fixture(t);
+  seedJournalRows(db, [setup, ...Array(SIMPLE_JOURNAL_MAX_EVENTS - 1).fill(putOvertime())]);
+  const saved = await readSimpleEarnings(store(db));
+  assert.equal(saved.revision, SIMPLE_JOURNAL_MAX_EVENTS);
+  const before = rows(db);
+  await assert.rejects(() => appendSimpleEarningsChange(store(db), saved.revision, putOvertime(61)), /SIMPLE_JOURNAL_LIMIT/);
+  assert.deepEqual(rows(db), before);
+});
+
+test('large multi-year mixed journal replays with exact entries and still rejects invalid intermediate events', () => {
+  const changes = [setup];
+  const start = Date.UTC(2017, 0, 1);
+  for (let i = 0; i < 2500; i++) {
+    const date = new Date(start + i * 86400000).toISOString().slice(0, 10);
+    changes.push(i % 2 === 0
+      ? putOvertime(60, 'o' + i, date)
+      : { kind: 'put_leave', entry: { id: 'l' + i, date, kind: 'annual', unpaidMinutes: null } });
+  }
+  const journal = changes.map((change, i) => ({ key: journalKey(i + 1), value: JSON.stringify(change) }));
+  journal.push({ key: journalHead, value: String(changes.length) });
+  const saved = decodeSimpleEarningsJournal(journal);
+  assert.equal(saved.revision, 2501);
+  assert.equal(saved.inputs.overtime.length, 1250);
+  assert.equal(saved.inputs.leave.length, 1250);
+  assert.ok(simpleJournalBackupBytes(journal) < SIMPLE_JOURNAL_MAX_BACKUP_BYTES);
+  const invalid = [...journal];
+  invalid[2] = { ...invalid[2], value: JSON.stringify({ kind: 'put_leave', entry: { id: 'l1', date: '2017-01-01', kind: 'annual', unpaidMinutes: null } }) };
+  assert.throws(() => decodeSimpleEarningsJournal(invalid), /SIMPLE_LEAVE_OVERTIME_CONFLICT/);
 });

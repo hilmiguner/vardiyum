@@ -1,4 +1,5 @@
-import { estimateAnnualLeaveBalance, type SimpleLeaveEntry } from './simple-leave.ts';
+import { estimateAnnualLeaveBalance, validateSimpleLeaveEntry, type SimpleLeaveEntry } from './simple-leave.ts';
+import { utf8ByteLength } from './utf8-size.ts';
 import {
   validateSimpleOvertimeEntry,
   type HolidayPayPolicy,
@@ -23,7 +24,9 @@ import {
 
 export const SIMPLE_EARNINGS_PREFIX = 'simple_earnings_v1:';
 const HEAD = SIMPLE_EARNINGS_PREFIX + 'head';
-const MAX_EVENTS = 10_000;
+export const SIMPLE_JOURNAL_MAX_EVENTS = 10_000;
+// Reserve at least half of the 4M snapshot character budget for other tables.
+export const SIMPLE_JOURNAL_MAX_BACKUP_BYTES = 2_000_000;
 
 export interface SimpleSetup {
   profile: SimplePayProfile;
@@ -219,12 +222,29 @@ function apply(
       ];
       break;
     }
-    case 'put_overtime':
-      inputs.overtime = upsert(inputs.overtime, validateSimpleOvertimeEntry(change.entry));
+    case 'put_overtime': {
+      const entry = validateSimpleOvertimeEntry(change.entry);
+      if (entry.date < inputs.profile.employment.startedOn)
+        throw new Error('OVERTIME_BEFORE_EMPLOYMENT');
+      if (inputs.leave.some((row) => row.date === entry.date))
+        throw new Error('SIMPLE_LEAVE_OVERTIME_CONFLICT');
+      let minutes = entry.minutes;
+      for (const row of inputs.overtime) {
+        if (row.id !== entry.id && row.date === entry.date) minutes += row.minutes;
+      }
+      if (minutes > 1440) throw new Error('OVERTIME_DAILY_LIMIT');
+      inputs.overtime = upsert(inputs.overtime, entry);
       break;
-    case 'put_leave':
-      inputs.leave = upsert(inputs.leave, { ...change.entry });
+    }
+    case 'put_leave': {
+      const entry = validateSimpleLeaveEntry(inputs.profile.employment, change.entry);
+      if (inputs.leave.some((row) => row.id !== entry.id && row.date === entry.date))
+        throw new Error('DUPLICATE_LEAVE');
+      if (inputs.overtime.some((row) => row.date === entry.date))
+        throw new Error('SIMPLE_LEAVE_OVERTIME_CONFLICT');
+      inputs.leave = upsert(inputs.leave, entry);
       break;
+    }
     case 'remove_overtime':
       inputs.overtime = remove(inputs.overtime, change.id);
       break;
@@ -263,6 +283,9 @@ function apply(
       }
     }
   }
+  // Individual entry writes validate only the changed row and affected day.
+  // A corrected employment start can invalidate previously accepted rows.
+  if (change.kind === 'correct_setup') {
   const daily = new Map<string, number>();
   for (const entry of inputs.overtime) {
     if (entry.date < inputs.profile.employment.startedOn)
@@ -281,6 +304,7 @@ function apply(
   );
   if (inputs.leave.some((entry) => daily.has(entry.date)))
     throw new Error('SIMPLE_LEAVE_OVERTIME_CONFLICT');
+  }
   return {
     ...previous,
     revision: previous.revision + 1,
@@ -302,7 +326,7 @@ export function decodeSimpleEarningsJournal(
     values.size !== owned.length ||
     head === undefined ||
     !/^[1-9][0-9]*$/.test(head) ||
-    Number(head) > MAX_EVENTS ||
+    Number(head) > SIMPLE_JOURNAL_MAX_EVENTS ||
     values.size !== Number(head) + 1
   )
     throw new Error('INVALID_SIMPLE_JOURNAL');
@@ -316,15 +340,29 @@ export function decodeSimpleEarningsJournal(
   return current;
 }
 
-async function read(tx: SimpleEarningsTransaction): Promise<SimpleStoredEarnings | null> {
-  const rows = await tx.getAllAsync<SettingRow>(
+export function simpleJournalBackupBytes(rows: readonly SettingRow[]): number {
+  // Exactly escaped [key,value] rows including array separators.
+  let bytes = 2;
+  let count = 0;
+  for (const row of rows) {
+    if (!row.key.startsWith(SIMPLE_EARNINGS_PREFIX)) continue;
+    bytes += utf8ByteLength(JSON.stringify([row.key, row.value])) + (count++ ? 1 : 0);
+  }
+  return bytes;
+}
+
+async function readRows(tx: SimpleEarningsTransaction): Promise<SettingRow[]> {
+  return tx.getAllAsync<SettingRow>(
     'SELECT key, value FROM app_settings WHERE substr(key, 1, ?) = ?',
     // Use the exact literal prefix, not LIKE with wildcard underscores.
     // SQLite converts this bound string to an integer for substr().
     String(SIMPLE_EARNINGS_PREFIX.length),
     SIMPLE_EARNINGS_PREFIX,
   );
-  return decodeSimpleEarningsJournal(rows);
+}
+
+async function read(tx: SimpleEarningsTransaction): Promise<SimpleStoredEarnings | null> {
+  return decodeSimpleEarningsJournal(await readRows(tx));
 }
 
 export function readSimpleEarnings(store: SimpleEarningsStore) {
@@ -338,14 +376,22 @@ export function appendSimpleEarningsChange(
   change: SimpleEarningsChange,
 ): Promise<SimpleStoredEarnings> {
   return store.withExclusiveTransaction(async (tx) => {
-    const previous = await read(tx);
+    const rows = await readRows(tx);
+    const previous = decodeSimpleEarningsJournal(rows);
     if ((previous?.revision ?? 0) !== expectedRevision)
       throw new Error('STALE_SIMPLE_REVISION');
     const serialized = JSON.stringify(change);
     if (typeof serialized !== 'string' || serialized.length > 30_000)
       throw new Error('INVALID_SIMPLE_EVENT');
     const next = apply(previous, JSON.parse(serialized) as SimpleEarningsChange);
-    if (next.revision > MAX_EVENTS) throw new Error('SIMPLE_JOURNAL_LIMIT');
+    if (next.revision > SIMPLE_JOURNAL_MAX_EVENTS) throw new Error('SIMPLE_JOURNAL_LIMIT');
+    const projected = [
+      ...rows.filter((row) => row.key !== HEAD),
+      { key: eventKey(next.revision), value: serialized },
+      { key: HEAD, value: String(next.revision) },
+    ];
+    if (simpleJournalBackupBytes(projected) > SIMPLE_JOURNAL_MAX_BACKUP_BYTES)
+      throw new Error('SIMPLE_JOURNAL_BACKUP_LIMIT');
     await tx.runAsync(
       'INSERT INTO app_settings (key, value) VALUES (?, ?)',
       eventKey(next.revision),

@@ -1,3 +1,4 @@
+import { utf8ByteLength } from './utf8-size.ts';
 import {
   decodeSimpleEarningsJournal,
   SIMPLE_EARNINGS_PREFIX,
@@ -207,7 +208,12 @@ export async function buildAuthenticatedPayload(
   if (serialized.length > BACKUP_MAX_PLAINTEXT_CHARS) throw new Error('BACKUP_TOO_LARGE');
   const digest = await sha256(serialized);
   if (!SHA256.test(digest)) throw new Error('BACKUP_INVALID_DIGEST');
-  return JSON.stringify({ format: BACKUP_PAYLOAD_FORMAT, sha256: digest, snapshot });
+  const payload = JSON.stringify({ format: BACKUP_PAYLOAD_FORMAT, sha256: digest, snapshot });
+  // AES-GCM combined data contains a 12-byte IV and 16-byte tag.
+  // Reject before allocating ciphertext if UTF-8 would exceed the envelope.
+  if (4 * Math.ceil((utf8ByteLength(payload) + 28) / 3) > BACKUP_MAX_ENVELOPE_CHARS - 128)
+    throw new Error('BACKUP_TOO_LARGE');
+  return payload;
 }
 
 export async function readAuthenticatedPayload(

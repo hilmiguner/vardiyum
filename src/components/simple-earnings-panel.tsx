@@ -1035,6 +1035,8 @@ function ReadyEarnings({
   const showError = (reason: unknown) => {
     const code = reason instanceof Error ? reason.message : '';
     const messages: Record<string, string> = {
+      SIMPLE_JOURNAL_LIMIT: l('Kazanç kayıt sınırına ulaşıldı. Kayıtlar korunuyor. Şifreli yedek al ve uygulama güncellemesini kontrol et.', 'Earnings history limit reached. Records are preserved. Export an encrypted backup and check for an app update.'),
+      SIMPLE_JOURNAL_BACKUP_LIMIT: l('Kazanç geçmişi için ayrılan yedekleme kapasitesi doldu. Yeni kayıt eklenmedi. Şifreli yedek al ve uygulama güncellemesini kontrol et.', 'Earnings backup capacity reached. No new entry was saved. Export an encrypted backup and check for an app update.'),
       INVALID_CORRECTION_REASON: l(
         'Düzeltme nedenini en az 3 karakterle açıkla.',
         'Enter a correction reason of at least 3 characters.',
