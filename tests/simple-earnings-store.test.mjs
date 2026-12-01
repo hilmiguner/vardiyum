@@ -1081,16 +1081,23 @@ test('correction form leaves service unconfirmed by default and rejects stale su
 test('journal backup budget counts actual escaped UTF-8 row bytes, not raw event characters', () => {
   const sample = [
     { key: SIMPLE_EARNINGS_PREFIX + 'head', value: '2' },
-    { key: SIMPLE_EARNINGS_PREFIX + 'event:00000001', value: JSON.stringify({ reason: 'İşçi 🌙 \\ " açıklama\n' }) },
+    {
+      key: SIMPLE_EARNINGS_PREFIX + 'event:00000001',
+      value: JSON.stringify({ reason: 'İşçi 🌙 \\ " açıklama\n' }),
+    },
     { key: 'legacy', value: 'ignored' },
   ];
-  const expected = Buffer.byteLength(JSON.stringify(sample.slice(0, 2).map((row) => [row.key, row.value])), 'utf8');
+  const expected = Buffer.byteLength(
+    JSON.stringify(sample.slice(0, 2).map((row) => [row.key, row.value])),
+    'utf8',
+  );
   assert.equal(simpleJournalBackupBytes(sample), expected);
   assert.equal(utf8ByteLength('Türkçe 🌙 界'), Buffer.byteLength('Türkçe 🌙 界'));
   assert.throws(() => utf8ByteLength(String.fromCharCode(0xd800)), /INVALID_UTF8_SURROGATE/);
 });
 
-const journalKey = (revision) => SIMPLE_EARNINGS_PREFIX + 'event:' + String(revision).padStart(8, '0');
+const journalKey = (revision) =>
+  SIMPLE_EARNINGS_PREFIX + 'event:' + String(revision).padStart(8, '0');
 const journalHead = SIMPLE_EARNINGS_PREFIX + 'head';
 function seedJournalRows(db, changes) {
   const insert = db.prepare('INSERT INTO app_settings(key,value) VALUES(?,?)');
@@ -1114,14 +1121,19 @@ test('capacity rejection leaves exact existing event and head bytes unchanged', 
     ...next.map((change, i) => ({ key: journalKey(i + 1), value: JSON.stringify(change) })),
     { key: journalHead, value: String(next.length) },
   ];
-  while (simpleJournalBackupBytes(projected([...changes, padded])) <= SIMPLE_JOURNAL_MAX_BACKUP_BYTES)
+  while (
+    simpleJournalBackupBytes(projected([...changes, padded])) <= SIMPLE_JOURNAL_MAX_BACKUP_BYTES
+  )
     changes.push(padded);
   seedJournalRows(db, changes);
   const before = rows(db);
   const current = await readSimpleEarnings(store(db));
   assert.equal(current.revision, changes.length);
   assert.ok(simpleJournalBackupBytes(before) <= SIMPLE_JOURNAL_MAX_BACKUP_BYTES);
-  await assert.rejects(() => appendSimpleEarningsChange(store(db), current.revision, padded), /SIMPLE_JOURNAL_BACKUP_LIMIT/);
+  await assert.rejects(
+    () => appendSimpleEarningsChange(store(db), current.revision, padded),
+    /SIMPLE_JOURNAL_BACKUP_LIMIT/,
+  );
   assert.deepEqual(rows(db), before);
   assert.deepEqual(await readSimpleEarnings(store(db)), current);
 });
@@ -1135,7 +1147,10 @@ test('old valid oversized journal remains readable, never silently truncated or 
   const saved = await readSimpleEarnings(store(db));
   assert.equal(saved.revision, 75);
   assert.equal(saved.inputs.overtime.length, 1);
-  await assert.rejects(() => appendSimpleEarningsChange(store(db), 75, putOvertime(61)), /SIMPLE_JOURNAL_BACKUP_LIMIT/);
+  await assert.rejects(
+    () => appendSimpleEarningsChange(store(db), 75, putOvertime(61)),
+    /SIMPLE_JOURNAL_BACKUP_LIMIT/,
+  );
   assert.deepEqual(rows(db), before);
 });
 
@@ -1145,7 +1160,10 @@ test('10,000 revision limit rejects writes without damaging readable history', a
   const saved = await readSimpleEarnings(store(db));
   assert.equal(saved.revision, SIMPLE_JOURNAL_MAX_EVENTS);
   const before = rows(db);
-  await assert.rejects(() => appendSimpleEarningsChange(store(db), saved.revision, putOvertime(61)), /SIMPLE_JOURNAL_LIMIT/);
+  await assert.rejects(
+    () => appendSimpleEarningsChange(store(db), saved.revision, putOvertime(61)),
+    /SIMPLE_JOURNAL_LIMIT/,
+  );
   assert.deepEqual(rows(db), before);
 });
 
@@ -1154,11 +1172,19 @@ test('large multi-year mixed journal replays with exact entries and still reject
   const start = Date.UTC(2017, 0, 1);
   for (let i = 0; i < 2500; i++) {
     const date = new Date(start + i * 86400000).toISOString().slice(0, 10);
-    changes.push(i % 2 === 0
-      ? putOvertime(60, 'o' + i, date)
-      : { kind: 'put_leave', entry: { id: 'l' + i, date, kind: 'annual', unpaidMinutes: null } });
+    changes.push(
+      i % 2 === 0
+        ? putOvertime(60, 'o' + i, date)
+        : {
+            kind: 'put_leave',
+            entry: { id: 'l' + i, date, kind: 'annual', unpaidMinutes: null },
+          },
+    );
   }
-  const journal = changes.map((change, i) => ({ key: journalKey(i + 1), value: JSON.stringify(change) }));
+  const journal = changes.map((change, i) => ({
+    key: journalKey(i + 1),
+    value: JSON.stringify(change),
+  }));
   journal.push({ key: journalHead, value: String(changes.length) });
   const saved = decodeSimpleEarningsJournal(journal);
   assert.equal(saved.revision, 2501);
@@ -1166,6 +1192,12 @@ test('large multi-year mixed journal replays with exact entries and still reject
   assert.equal(saved.inputs.leave.length, 1250);
   assert.ok(simpleJournalBackupBytes(journal) < SIMPLE_JOURNAL_MAX_BACKUP_BYTES);
   const invalid = [...journal];
-  invalid[2] = { ...invalid[2], value: JSON.stringify({ kind: 'put_leave', entry: { id: 'l1', date: '2017-01-01', kind: 'annual', unpaidMinutes: null } }) };
+  invalid[2] = {
+    ...invalid[2],
+    value: JSON.stringify({
+      kind: 'put_leave',
+      entry: { id: 'l1', date: '2017-01-01', kind: 'annual', unpaidMinutes: null },
+    }),
+  };
   assert.throws(() => decodeSimpleEarningsJournal(invalid), /SIMPLE_LEAVE_OVERTIME_CONFLICT/);
 });

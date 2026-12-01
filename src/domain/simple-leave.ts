@@ -94,7 +94,10 @@ function validateEntries(
   });
 }
 
-export function validateSimpleLeaveEntry(employment: SimpleEmployment, entry: SimpleLeaveEntry): SimpleLeaveEntry {
+export function validateSimpleLeaveEntry(
+  employment: SimpleEmployment,
+  entry: SimpleLeaveEntry,
+): SimpleLeaveEntry {
   return validateEntries(employment, [entry])[0];
 }
 

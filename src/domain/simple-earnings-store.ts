@@ -1,4 +1,8 @@
-import { estimateAnnualLeaveBalance, validateSimpleLeaveEntry, type SimpleLeaveEntry } from './simple-leave.ts';
+import {
+  estimateAnnualLeaveBalance,
+  validateSimpleLeaveEntry,
+  type SimpleLeaveEntry,
+} from './simple-leave.ts';
 import { utf8ByteLength } from './utf8-size.ts';
 import {
   validateSimpleOvertimeEntry,
@@ -286,24 +290,24 @@ function apply(
   // Individual entry writes validate only the changed row and affected day.
   // A corrected employment start can invalidate previously accepted rows.
   if (change.kind === 'correct_setup') {
-  const daily = new Map<string, number>();
-  for (const entry of inputs.overtime) {
-    if (entry.date < inputs.profile.employment.startedOn)
-      throw new Error('OVERTIME_BEFORE_EMPLOYMENT');
-    const minutes = (daily.get(entry.date) ?? 0) + entry.minutes;
-    if (minutes > 1440) throw new Error('OVERTIME_DAILY_LIMIT');
-    daily.set(entry.date, minutes);
-  }
-  // The balance engine validates all leave rows before returning a blocked
-  // estimate. No legal entitlement assumption is made during persistence.
-  estimateAnnualLeaveBalance(
-    inputs.profile.employment,
-    inputs.leave,
-    inputs.profile.employment.leaveBalanceAsOf,
-    false,
-  );
-  if (inputs.leave.some((entry) => daily.has(entry.date)))
-    throw new Error('SIMPLE_LEAVE_OVERTIME_CONFLICT');
+    const daily = new Map<string, number>();
+    for (const entry of inputs.overtime) {
+      if (entry.date < inputs.profile.employment.startedOn)
+        throw new Error('OVERTIME_BEFORE_EMPLOYMENT');
+      const minutes = (daily.get(entry.date) ?? 0) + entry.minutes;
+      if (minutes > 1440) throw new Error('OVERTIME_DAILY_LIMIT');
+      daily.set(entry.date, minutes);
+    }
+    // The balance engine validates all leave rows before returning a blocked
+    // estimate. No legal entitlement assumption is made during persistence.
+    estimateAnnualLeaveBalance(
+      inputs.profile.employment,
+      inputs.leave,
+      inputs.profile.employment.leaveBalanceAsOf,
+      false,
+    );
+    if (inputs.leave.some((entry) => daily.has(entry.date)))
+      throw new Error('SIMPLE_LEAVE_OVERTIME_CONFLICT');
   }
   return {
     ...previous,

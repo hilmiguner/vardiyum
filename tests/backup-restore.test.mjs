@@ -22,9 +22,16 @@ import {
   readSimpleEarnings,
   SIMPLE_EARNINGS_PREFIX,
 } from '../src/domain/simple-earnings-store.ts';
-import { estimateSimpleEarningsPeriod, estimateSimpleDashboard } from '../src/domain/simple-earnings.ts';
+import {
+  estimateSimpleEarningsPeriod,
+  estimateSimpleDashboard,
+} from '../src/domain/simple-earnings.ts';
 import { confirmSimplePeriodBase } from '../src/domain/simple-period-base.ts';
-import { buildEmploymentCorrection, employmentCorrectionDraft, buildRateCorrection } from '../src/domain/simple-correction-view.ts';
+import {
+  buildEmploymentCorrection,
+  employmentCorrectionDraft,
+  buildRateCorrection,
+} from '../src/domain/simple-correction-view.ts';
 import { rateDraft } from '../src/domain/simple-pay-settings-view.ts';
 import {
   INITIAL_SCHEMA,
@@ -638,40 +645,104 @@ test('corrupt local simple journal cannot become a validated export snapshot', a
 });
 
 test('AES-GCM v8 preserves corrections, dated policies, stale and renewed base confirmations', async (t) => {
-  const source = freshDatabase(), target = freshDatabase();
-  t.after(() => { source.close(); target.close(); });
+  const source = freshDatabase(),
+    target = freshDatabase();
+  t.after(() => {
+    source.close();
+    target.close();
+  });
   addSourceRecords(source);
   await seedSimple(source);
   const store = simpleStore(source);
   const day = '2026-11-30';
   let saved = await readSimpleEarnings(store);
   saved = await appendSimpleEarningsChange(store, saved.revision, {
-    kind: 'raise', rate: { ...simpleRate, effectiveFrom: '2026-11-15', netMinorUnits: 5_400_000, grossMinorUnits: 8_100_000 },
+    kind: 'raise',
+    rate: {
+      ...simpleRate,
+      effectiveFrom: '2026-11-15',
+      netMinorUnits: 5_400_000,
+      grossMinorUnits: 8_100_000,
+    },
   });
   saved = await appendSimpleEarningsChange(store, saved.revision, {
-    kind: 'policy', policy: { effectiveFrom: '2026-11-01', holidayPolicy: 'double_total_base_paid', deductionPolicy: 'confirmed_paid_minutes' },
+    kind: 'policy',
+    policy: {
+      effectiveFrom: '2026-11-01',
+      holidayPolicy: 'double_total_base_paid',
+      deductionPolicy: 'confirmed_paid_minutes',
+    },
   });
   saved = await appendSimpleEarningsChange(store, saved.revision, {
     kind: 'confirm_period_base',
-    base: confirmSimplePeriodBase(saved.inputs.profile, '2026-11', 1, { netMinorUnits: 5_200_000, grossMinorUnits: 7_425_000, paidMinutes: 13_500 }),
+    base: confirmSimplePeriodBase(saved.inputs.profile, '2026-11', 1, {
+      netMinorUnits: 5_200_000,
+      grossMinorUnits: 7_425_000,
+      paidMinutes: 13_500,
+    }),
   });
   const previousRate = saved.inputs.profile.rates[1];
-  saved = await appendSimpleEarningsChange(store, saved.revision, buildRateCorrection(saved, previousRate.effectiveFrom, { ...rateDraft(previousRate, previousRate.effectiveFrom), net: '51000' }, 'Yanlış ücret düzeltmesi 🌙', day));
-  assert.equal(estimateSimpleEarningsPeriod(saved.inputs, '2026-11', 1).reason, 'stale_period_base');
+  saved = await appendSimpleEarningsChange(
+    store,
+    saved.revision,
+    buildRateCorrection(
+      saved,
+      previousRate.effectiveFrom,
+      { ...rateDraft(previousRate, previousRate.effectiveFrom), net: '51000' },
+      'Yanlış ücret düzeltmesi 🌙',
+      day,
+    ),
+  );
+  assert.equal(
+    estimateSimpleEarningsPeriod(saved.inputs, '2026-11', 1).reason,
+    'stale_period_base',
+  );
   saved = await appendSimpleEarningsChange(store, saved.revision, {
     kind: 'confirm_period_base',
-    base: confirmSimplePeriodBase(saved.inputs.profile, '2026-11', 1, { netMinorUnits: 5_250_000, grossMinorUnits: 7_425_000, paidMinutes: 13_500 }),
+    base: confirmSimplePeriodBase(saved.inputs.profile, '2026-11', 1, {
+      netMinorUnits: 5_250_000,
+      grossMinorUnits: 7_425_000,
+      paidMinutes: 13_500,
+    }),
   });
-  saved = await appendSimpleEarningsChange(store, saved.revision, buildEmploymentCorrection(saved, {
-    ...employmentCorrectionDraft(saved), balanceDate: day, remainingDays: '17', leaveService: true, severanceService: true, benefits: '1000', reason: 'İşveren teyidi',
-  }, day));
-  const report = (data) => estimateSimpleDashboard(data.inputs, day, 1, data.qualifyingLeaveServiceConfirmed, data.severance);
+  saved = await appendSimpleEarningsChange(
+    store,
+    saved.revision,
+    buildEmploymentCorrection(
+      saved,
+      {
+        ...employmentCorrectionDraft(saved),
+        balanceDate: day,
+        remainingDays: '17',
+        leaveService: true,
+        severanceService: true,
+        benefits: '1000',
+        reason: 'İşveren teyidi',
+      },
+      day,
+    ),
+  );
+  const report = (data) =>
+    estimateSimpleDashboard(
+      data.inputs,
+      day,
+      1,
+      data.qualifyingLeaveServiceConfirmed,
+      data.severance,
+    );
   assert.equal(report(saved).earnings.total.netMinorUnits, 5_250_000);
   assert.equal(report(saved).annualLeave.remainingDays, 17);
   assert.equal(report(saved).severance.status, 'estimated');
   const key = randomBytes(32);
-  const envelope = encryptSimple(await buildAuthenticatedPayload(snapshot(source), simpleSha), key);
-  const decoded = await readAuthenticatedPayload(decryptSimple(envelope, key), realColumns(target), simpleSha);
+  const envelope = encryptSimple(
+    await buildAuthenticatedPayload(snapshot(source), simpleSha),
+    key,
+  );
+  const decoded = await readAuthenticatedPayload(
+    decryptSimple(envelope, key),
+    realColumns(target),
+    simpleSha,
+  );
   await restoreToCleanInstall(nodeStore(target), decoded.snapshot);
   const restored = await readSimpleEarnings(simpleStore(target));
   assert.deepEqual(restored, saved);
