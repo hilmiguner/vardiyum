@@ -403,7 +403,10 @@ export default function EarningsScreen() {
   }
   if (legacy) return <LegacyEarningsScreen onBack={() => setLegacy(false)} />;
   return (
-    <Page title={t('earnings')} subtitle={tr ? 'Maaş, mesai ve izin takibi' : 'Pay, overtime and leave'}>
+    <Page
+      title={t('earnings')}
+      subtitle={tr ? 'Maaş, mesai ve izin takibi' : 'Pay, overtime and leave'}
+    >
       <SimpleEarningsContent
         date={calendarDateInZone(schedule.timeZone, new Date(clock))}
         onLegacy={() => setLegacy(true)}
@@ -516,10 +519,20 @@ function LegacyEarningsScreen({ onBack }: { onBack: () => void }) {
     ]);
   };
   return (
-    <Page title={locale === 'tr' ? 'Eski kazanç raporları' : 'Legacy earnings reports'} subtitle={t('earnSubtitle')}>
+    <Page
+      title={locale === 'tr' ? 'Eski kazanç raporları' : 'Legacy earnings reports'}
+      subtitle={t('earnSubtitle')}
+    >
       <Panel>
-        <Muted>{locale === 'tr' ? 'Eski raporlar yeni kazanç tahminine dahil edilmez.' : 'Legacy reports are not included in the new earnings estimate.'}</Muted>
-        <Action label={locale === 'tr' ? 'Sade kazanca dön' : 'Back to simple earnings'} onPress={onBack} />
+        <Muted>
+          {locale === 'tr'
+            ? 'Eski raporlar yeni kazanç tahminine dahil edilmez.'
+            : 'Legacy reports are not included in the new earnings estimate.'}
+        </Muted>
+        <Action
+          label={locale === 'tr' ? 'Sade kazanca dön' : 'Back to simple earnings'}
+          onPress={onBack}
+        />
       </Panel>
       <Panel>
         <Heading>{t('earnChooseMonth')}</Heading>

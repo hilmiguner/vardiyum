@@ -2,7 +2,11 @@ import { parseMoneyMinor } from './money-text.ts';
 import { customPayPeriodBounds, payPeriodForDate } from './pay-period.ts';
 import { estimateSimpleDashboard, type SimpleDashboardReport } from './simple-earnings.ts';
 import type { SimpleSetup, SimpleStoredEarnings } from './simple-earnings-store.ts';
-import { validateSimplePayProfile, type SimplePayUnit, type SimplePayAgreement } from './simple-pay-profile.ts';
+import {
+  validateSimplePayProfile,
+  type SimplePayUnit,
+  type SimplePayAgreement,
+} from './simple-pay-profile.ts';
 import type { HolidayPayPolicy, DeductionPolicy } from './simple-pay-policy.ts';
 import { calendarOrdinal } from './shift-engine.ts';
 
@@ -51,18 +55,21 @@ export function buildSimpleSetup(draft: SimpleSetupDraft, today: string): Simple
       remainingAnnualLeaveDays: whole(draft.remainingDays),
       annualLeaveDaysOverride: draft.annualOverride.trim() ? whole(draft.annualOverride) : null,
     },
-    rates: [{
-      effectiveFrom: draft.effectiveFrom.trim(),
-      unit: draft.unit,
-      agreement: draft.agreement,
-      netMinorUnits: parseMoneyMinor(draft.net),
-      grossMinorUnits: parseMoneyMinor(draft.gross),
-      weeklyMinutes: parseSimpleHours(draft.weeklyHours),
-      paidMonthlyMinutes: draft.paidMonthlyHours.trim() ? parseSimpleHours(draft.paidMonthlyHours) : null,
-    }],
+    rates: [
+      {
+        effectiveFrom: draft.effectiveFrom.trim(),
+        unit: draft.unit,
+        agreement: draft.agreement,
+        netMinorUnits: parseMoneyMinor(draft.net),
+        grossMinorUnits: parseMoneyMinor(draft.gross),
+        weeklyMinutes: parseSimpleHours(draft.weeklyHours),
+        paidMonthlyMinutes: draft.paidMonthlyHours.trim()
+          ? parseSimpleHours(draft.paidMonthlyHours)
+          : null,
+      },
+    ],
   });
-  if (profile.employment.leaveBalanceAsOf > today)
-    throw new Error('FUTURE_OPENING_BALANCE');
+  if (profile.employment.leaveBalanceAsOf > today) throw new Error('FUTURE_OPENING_BALANCE');
   const benefits = draft.benefits.trim() ? parseMoneyMinor(draft.benefits) : null;
   const compensationDays = draft.compensationDays.trim() ? whole(draft.compensationDays) : 30;
   if ((benefits !== null && benefits < 0) || compensationDays < 30 || compensationDays > 366)
@@ -102,7 +109,7 @@ export async function loadSimpleEarningsViewFromSources(
   const key = selectedPeriodKey ?? payPeriodForDate(date, startDay);
   const period = customPayPeriodBounds(key, startDay);
   const stored = await sources.readJournal();
-  if (await sources.readStartDay() !== startDay) throw new Error('STALE_PAY_PERIOD');
+  if ((await sources.readStartDay()) !== startDay) throw new Error('STALE_PAY_PERIOD');
   if (stored === null) return { status: 'unconfigured', startDay };
   return {
     status: 'ready',

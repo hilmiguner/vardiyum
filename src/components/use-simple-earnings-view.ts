@@ -5,9 +5,7 @@ import { loadSimpleEarningsView } from '../data/simple-earnings-repository';
 import type { SimpleEarningsView } from '../domain/simple-earnings-view';
 
 type State =
-  | { status: 'loading' }
-  | { status: 'error' }
-  | { status: 'loaded'; view: SimpleEarningsView };
+  { status: 'loading' } | { status: 'error' } | { status: 'loaded'; view: SimpleEarningsView };
 
 export function useSimpleEarningsView(date: string, selectedPeriodKey?: string) {
   const [request, setRequest] = useState(0);
@@ -46,7 +44,9 @@ export function useSimpleEarningsView(date: string, selectedPeriodKey?: string) 
   );
 
   const state: State =
-    loaded?.date === date && loaded.selectedPeriodKey === selectedPeriodKey && loaded.request === request
+    loaded?.date === date &&
+    loaded.selectedPeriodKey === selectedPeriodKey &&
+    loaded.request === request
       ? loaded.state
       : { status: 'loading' };
   return { state, refresh };
