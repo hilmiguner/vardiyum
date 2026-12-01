@@ -10,7 +10,7 @@ import { usePalette } from '../theme/colors';
 import { Action, Heading, Muted, Panel } from './ui';
 import { useSimpleEarningsView } from './use-simple-earnings-view';
 
-function useCopy() {
+function useCopy(): { locale: 'tr' | 'en'; l: (tr: string, en: string) => string } {
   const { i18n } = useTranslation();
   const locale = i18n.language.startsWith('tr') ? 'tr' : 'en';
   const l = (tr: string, en: string) => locale === 'tr' ? tr : en;
