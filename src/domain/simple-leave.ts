@@ -133,7 +133,11 @@ export function estimateAnnualLeaveBalance(
   if (
     continuousQualifyingServiceConfirmed !== true ||
     rows.some(
-      (row) => row.kind === 'unpaid' && row.date > checked.leaveBalanceAsOf && row.date <= asOf && (serviceReconciledThrough === undefined || row.date > serviceReconciledThrough),
+      (row) =>
+        row.kind === 'unpaid' &&
+        row.date > checked.leaveBalanceAsOf &&
+        row.date <= asOf &&
+        (serviceReconciledThrough === undefined || row.date > serviceReconciledThrough),
     )
   )
     return { status: 'blocked', reason: 'service_history' };

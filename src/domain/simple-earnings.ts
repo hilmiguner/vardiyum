@@ -222,7 +222,11 @@ export function estimateSimpleDashboard(
   // A recorded unpaid absence might interrupt qualifying service. Do not
   // silently count it as continuous service even if the initial setup did.
   const unpaidServiceReview = input.leave.some(
-    (row) => row.kind === 'unpaid' && row.date <= asOf && (input.serviceReconciledThrough === undefined || row.date > input.serviceReconciledThrough),
+    (row) =>
+      row.kind === 'unpaid' &&
+      row.date <= asOf &&
+      (input.serviceReconciledThrough === undefined ||
+        row.date > input.serviceReconciledThrough),
   );
   const severance = estimateSimpleSeverance(profile, {
     ...severanceInput,

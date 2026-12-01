@@ -37,7 +37,17 @@ export type SimpleEarningsChange =
   | { kind: 'setup'; setup: SimpleSetup }
   | { kind: 'raise'; rate: SimplePayRate }
   | { kind: 'correct_rate'; originalEffectiveFrom: string; rate: SimplePayRate; reason: string }
-  | { kind: 'correct_setup'; employment: SimpleEmployment; initialEffectiveFrom: string; holidayPolicy: HolidayPayPolicy | null; deductionPolicy: 'confirmed_paid_minutes' | null; qualifyingLeaveServiceConfirmed: boolean; severance: Omit<SeveranceInput, 'asOf'>; reviewedOn: string; reason: string }
+  | {
+      kind: 'correct_setup';
+      employment: SimpleEmployment;
+      initialEffectiveFrom: string;
+      holidayPolicy: HolidayPayPolicy | null;
+      deductionPolicy: 'confirmed_paid_minutes' | null;
+      qualifyingLeaveServiceConfirmed: boolean;
+      severance: Omit<SeveranceInput, 'asOf'>;
+      reviewedOn: string;
+      reason: string;
+    }
   | { kind: 'policy'; policy: SimplePolicyRevision }
   | { kind: 'confirm_period_base'; base: SimplePeriodBase }
   | { kind: 'put_overtime'; entry: SimpleOvertimeEntry }
@@ -148,11 +158,13 @@ function apply(
       break;
     case 'correct_rate': {
       validateCorrectionReason(change.reason);
-      const index = inputs.profile.rates.findIndex((row) => row.effectiveFrom === change.originalEffectiveFrom);
+      const index = inputs.profile.rates.findIndex(
+        (row) => row.effectiveFrom === change.originalEffectiveFrom,
+      );
       if (index < 0) throw new Error('SIMPLE_RATE_NOT_FOUND');
       inputs.profile = validateSimplePayProfile({
         ...inputs.profile,
-        rates: inputs.profile.rates.map((row, i) => i === index ? change.rate : row),
+        rates: inputs.profile.rates.map((row, i) => (i === index ? change.rate : row)),
       });
       break;
     }
@@ -162,7 +174,12 @@ function apply(
       if (change.employment.leaveBalanceAsOf > change.reviewedOn)
         throw new Error('FUTURE_OPENING_BALANCE');
       const checked = validateSetup({
-        profile: { employment: change.employment, rates: inputs.profile.rates.map((row, index) => index === 0 ? { ...row, effectiveFrom: change.initialEffectiveFrom } : row) },
+        profile: {
+          employment: change.employment,
+          rates: inputs.profile.rates.map((row, index) =>
+            index === 0 ? { ...row, effectiveFrom: change.initialEffectiveFrom } : row,
+          ),
+        },
         holidayPolicy: change.holidayPolicy,
         deductionPolicy: change.deductionPolicy,
         qualifyingLeaveServiceConfirmed: change.qualifyingLeaveServiceConfirmed,
@@ -172,7 +189,10 @@ function apply(
       inputs.holidayPolicy = checked.inputs.holidayPolicy;
       inputs.deductionPolicy = checked.inputs.deductionPolicy;
       if (inputs.policyHistory)
-        inputs.policyHistory = validateSimplePolicyHistory(inputs.profile.employment.startedOn, inputs.policyHistory);
+        inputs.policyHistory = validateSimplePolicyHistory(
+          inputs.profile.employment.startedOn,
+          inputs.policyHistory,
+        );
       qualifyingLeaveServiceConfirmed = checked.qualifyingLeaveServiceConfirmed;
       severance = checked.severance;
       // The user explicitly reconfirmed uninterrupted qualifying service through this date.
@@ -220,13 +240,25 @@ function apply(
     const after = inputs.leave.find((row) => row.id === id);
     if (JSON.stringify(before) !== JSON.stringify(after)) {
       // Historical changes can invalidate a prior employer review. Never delete the source leave.
-      if ([before, after].some((row) => row?.kind === 'unpaid' && inputs.serviceReconciledThrough !== undefined && row.date <= inputs.serviceReconciledThrough)) {
+      if (
+        [before, after].some(
+          (row) =>
+            row?.kind === 'unpaid' &&
+            inputs.serviceReconciledThrough !== undefined &&
+            row.date <= inputs.serviceReconciledThrough,
+        )
+      ) {
         delete inputs.serviceReconciledThrough;
         qualifyingLeaveServiceConfirmed = false;
         severance = { ...severance, qualifyingServiceConfirmed: false };
       }
-      if (previous.inputs.serviceReconciledThrough !== undefined &&
-        [before, after].some((row) => row?.kind === 'annual' && row.date <= inputs.profile.employment.leaveBalanceAsOf)) {
+      if (
+        previous.inputs.serviceReconciledThrough !== undefined &&
+        [before, after].some(
+          (row) =>
+            row?.kind === 'annual' && row.date <= inputs.profile.employment.leaveBalanceAsOf,
+        )
+      ) {
         qualifyingLeaveServiceConfirmed = false;
       }
     }
@@ -249,7 +281,13 @@ function apply(
   );
   if (inputs.leave.some((entry) => daily.has(entry.date)))
     throw new Error('SIMPLE_LEAVE_OVERTIME_CONFLICT');
-  return { ...previous, revision: previous.revision + 1, inputs, qualifyingLeaveServiceConfirmed, severance };
+  return {
+    ...previous,
+    revision: previous.revision + 1,
+    inputs,
+    qualifyingLeaveServiceConfirmed,
+    severance,
+  };
 }
 
 /** Replay a contiguous append-only journal; unknown or damaged keys fail closed. */

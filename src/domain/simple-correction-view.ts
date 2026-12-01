@@ -1,7 +1,11 @@
 import { minorUnitsToInput, parseMoneyMinor } from './money-text.ts';
 import { calendarOrdinal } from './shift-engine.ts';
 import { validateSimplePayProfile, validateSimplePayRate } from './simple-pay-profile.ts';
-import { validateSimplePolicyHistory, type HolidayPayPolicy, type DeductionPolicy } from './simple-pay-policy.ts';
+import {
+  validateSimplePolicyHistory,
+  type HolidayPayPolicy,
+  type DeductionPolicy,
+} from './simple-pay-policy.ts';
 import { parsePayDuration, type SimpleRateDraft } from './simple-pay-settings-view.ts';
 import type { SimpleStoredEarnings, SimpleEarningsChange } from './simple-earnings-store.ts';
 
@@ -32,7 +36,9 @@ function correctionReason(text: string): string {
   return value;
 }
 
-export function employmentCorrectionDraft(stored: SimpleStoredEarnings): EmploymentCorrectionDraft {
+export function employmentCorrectionDraft(
+  stored: SimpleStoredEarnings,
+): EmploymentCorrectionDraft {
   const employment = stored.inputs.profile.employment;
   return {
     startedOn: employment.startedOn,
@@ -40,19 +46,29 @@ export function employmentCorrectionDraft(stored: SimpleStoredEarnings): Employm
     initialEffectiveFrom: stored.inputs.profile.rates[0].effectiveFrom,
     balanceDate: employment.leaveBalanceAsOf,
     remainingDays: String(employment.remainingAnnualLeaveDays),
-    annualOverride: employment.annualLeaveDaysOverride === null ? '' : String(employment.annualLeaveDaysOverride),
+    annualOverride:
+      employment.annualLeaveDaysOverride === null
+        ? ''
+        : String(employment.annualLeaveDaysOverride),
     holidayPolicy: stored.inputs.holidayPolicy,
     deductionPolicy: stored.inputs.deductionPolicy,
     // Never preselect a new confirmation of qualifying service.
     leaveService: false,
     severanceService: false,
-    benefits: stored.severance.monthlyBenefitsMinorUnits === null ? '' : minorUnitsToInput(stored.severance.monthlyBenefitsMinorUnits),
+    benefits:
+      stored.severance.monthlyBenefitsMinorUnits === null
+        ? ''
+        : minorUnitsToInput(stored.severance.monthlyBenefitsMinorUnits),
     compensationDays: String(stored.severance.compensationDaysPerYear),
     reason: '',
   };
 }
 
-export function buildEmploymentCorrection(stored: SimpleStoredEarnings, draft: EmploymentCorrectionDraft, today: string): SimpleEarningsChange {
+export function buildEmploymentCorrection(
+  stored: SimpleStoredEarnings,
+  draft: EmploymentCorrectionDraft,
+  today: string,
+): SimpleEarningsChange {
   calendarOrdinal(today);
   const employment = {
     startedOn: draft.startedOn.trim(),
@@ -64,15 +80,22 @@ export function buildEmploymentCorrection(stored: SimpleStoredEarnings, draft: E
   const initialEffectiveFrom = draft.initialEffectiveFrom.trim();
   const checked = validateSimplePayProfile({
     employment,
-    rates: stored.inputs.profile.rates.map((row, index) => index === 0 ? { ...row, effectiveFrom: initialEffectiveFrom } : row),
+    rates: stored.inputs.profile.rates.map((row, index) =>
+      index === 0 ? { ...row, effectiveFrom: initialEffectiveFrom } : row,
+    ),
   });
   if (employment.leaveBalanceAsOf > today) throw new Error('FUTURE_OPENING_BALANCE');
-  if ([...stored.inputs.overtime, ...stored.inputs.leave].some((row) => row.date < employment.startedOn))
+  if (
+    [...stored.inputs.overtime, ...stored.inputs.leave].some(
+      (row) => row.date < employment.startedOn,
+    )
+  )
     throw new Error('CORRECTION_CONFLICTS_WITH_ENTRIES');
   validateSimplePolicyHistory(employment.startedOn, stored.inputs.policyHistory ?? []);
   const benefits = draft.benefits.trim() ? parseMoneyMinor(draft.benefits) : null;
   const days = whole(draft.compensationDays);
-  if ((benefits !== null && benefits < 0) || days < 30 || days > 366) throw new Error('INVALID_SEVERANCE_SETUP');
+  if ((benefits !== null && benefits < 0) || days < 30 || days > 366)
+    throw new Error('INVALID_SEVERANCE_SETUP');
   return {
     kind: 'correct_setup',
     employment: checked.employment,
@@ -91,7 +114,13 @@ export function buildEmploymentCorrection(stored: SimpleStoredEarnings, draft: E
   };
 }
 
-export function buildRateCorrection(stored: SimpleStoredEarnings, originalEffectiveFrom: string, draft: SimpleRateDraft, reason: string, today: string): SimpleEarningsChange {
+export function buildRateCorrection(
+  stored: SimpleStoredEarnings,
+  originalEffectiveFrom: string,
+  draft: SimpleRateDraft,
+  reason: string,
+  today: string,
+): SimpleEarningsChange {
   calendarOrdinal(today);
   const rate = validateSimplePayRate({
     effectiveFrom: draft.effectiveFrom.trim(),
@@ -103,8 +132,18 @@ export function buildRateCorrection(stored: SimpleStoredEarnings, originalEffect
     paidMonthlyMinutes: draft.monthly.trim() ? parsePayDuration(draft.monthly) : null,
   });
   if (rate.effectiveFrom > today) throw new Error('FUTURE_PAY_CHANGE');
-  const index = stored.inputs.profile.rates.findIndex((row) => row.effectiveFrom === originalEffectiveFrom);
+  const index = stored.inputs.profile.rates.findIndex(
+    (row) => row.effectiveFrom === originalEffectiveFrom,
+  );
   if (index < 0) throw new Error('SIMPLE_RATE_NOT_FOUND');
-  validateSimplePayProfile({ ...stored.inputs.profile, rates: stored.inputs.profile.rates.map((row, i) => i === index ? rate : row) });
-  return { kind: 'correct_rate', originalEffectiveFrom, rate, reason: correctionReason(reason) };
+  validateSimplePayProfile({
+    ...stored.inputs.profile,
+    rates: stored.inputs.profile.rates.map((row, i) => (i === index ? rate : row)),
+  });
+  return {
+    kind: 'correct_rate',
+    originalEffectiveFrom,
+    rate,
+    reason: correctionReason(reason),
+  };
 }
