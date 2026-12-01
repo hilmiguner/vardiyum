@@ -1,3 +1,5 @@
+import { decodeSimpleEarningsJournal, SIMPLE_EARNINGS_PREFIX } from './simple-earnings-store.ts';
+
 /**
  * Offline encrypted backup interchange v1. This format intentionally has
  * NO database-restore operation: validation is read-only until a separately
@@ -126,7 +128,34 @@ export function validateBackupSnapshot(
       }
     }
   }
-  return input as unknown as BackupSnapshot;
+  const snapshot = input as unknown as BackupSnapshot;
+  validateSimpleEarningsBackup(snapshot);
+  return snapshot;
+}
+
+
+/** Validate the new journal without changing the v8 envelope or legacy rows. */
+function validateSimpleEarningsBackup(snapshot: BackupSnapshot): void {
+  const settings = snapshot.tables.find((table) => table.name === 'app_settings');
+  if (!settings) throw new Error('BACKUP_INCOMPLETE_TABLES');
+  const keyIndex = settings.columns.indexOf('key');
+  const valueIndex = settings.columns.indexOf('value');
+  // The generic parser also supports synthetic column fixtures. Actual SQLite
+  // v8 always supplies key/value; the real schema is checked by the repository.
+  if (keyIndex < 0 || valueIndex < 0) return;
+  const rows: { key: string; value: string }[] = [];
+  for (const row of settings.rows) {
+    const key = row[keyIndex];
+    if (typeof key !== 'string' || !key.startsWith(SIMPLE_EARNINGS_PREFIX)) continue;
+    const value = row[valueIndex];
+    if (typeof value !== 'string') throw new Error('BACKUP_INVALID_SIMPLE_EARNINGS');
+    rows.push({ key, value });
+  }
+  try {
+    decodeSimpleEarningsJournal(rows);
+  } catch {
+    throw new Error('BACKUP_INVALID_SIMPLE_EARNINGS');
+  }
 }
 
 export function previewBackup(snapshot: BackupSnapshot): BackupPreview {
