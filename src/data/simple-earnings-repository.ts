@@ -1,4 +1,6 @@
 import { getDatabase } from './database';
+import { loadPayPeriodStartDay } from './pay-period-repository';
+import { loadSimpleEarningsViewFromSources } from '../domain/simple-earnings-view';
 import {
   appendSimpleEarningsChange,
   readSimpleEarnings,
@@ -29,4 +31,11 @@ export async function loadSimpleEarnings() {
 
 export async function saveSimpleEarningsChange(revision: number, change: SimpleEarningsChange) {
   return appendSimpleEarningsChange(await store(), revision, change);
+}
+
+export function loadSimpleEarningsView(date: string, selectedPeriodKey?: string) {
+  return loadSimpleEarningsViewFromSources(date, {
+    readStartDay: loadPayPeriodStartDay,
+    readJournal: loadSimpleEarnings,
+  }, selectedPeriodKey);
 }

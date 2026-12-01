@@ -1,0 +1,120 @@
+import { parseMoneyMinor } from './money-text.ts';
+import { customPayPeriodBounds, payPeriodForDate } from './pay-period.ts';
+import { estimateSimpleDashboard, type SimpleDashboardReport } from './simple-earnings.ts';
+import type { SimpleSetup, SimpleStoredEarnings } from './simple-earnings-store.ts';
+import { validateSimplePayProfile, type SimplePayUnit, type SimplePayAgreement } from './simple-pay-profile.ts';
+import type { HolidayPayPolicy, DeductionPolicy } from './simple-pay-policy.ts';
+import { calendarOrdinal } from './shift-engine.ts';
+
+export interface SimpleSetupDraft {
+  birthDate: string;
+  startedOn: string;
+  leaveBalanceAsOf: string;
+  remainingDays: string;
+  annualOverride: string;
+  effectiveFrom: string;
+  unit: SimplePayUnit;
+  agreement: SimplePayAgreement;
+  net: string;
+  gross: string;
+  weeklyHours: string;
+  paidMonthlyHours: string;
+  holidayPolicy: HolidayPayPolicy | null;
+  deductionPolicy: DeductionPolicy;
+  serviceConfirmed: boolean;
+  benefits: string;
+  compensationDays: string;
+}
+
+function whole(value: string): number {
+  if (!/^(0|[1-9][0-9]{0,5})$/.test(value.trim())) throw new Error('INVALID_WHOLE_NUMBER');
+  return Number(value);
+}
+
+/** Accept decimal hours with dot/comma; reject non-whole-minute results. */
+export function parseSimpleHours(value: string): number {
+  const match = /^(0|[1-9][0-9]{0,3})(?:[.,]([0-9]{1,2}))?$/.exec(value.trim());
+  if (!match) throw new Error('INVALID_HOURS');
+  const hundredths = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
+  const numerator = hundredths * 60;
+  if (numerator % 100 !== 0) throw new Error('INVALID_HOURS');
+  return numerator / 100;
+}
+
+export function buildSimpleSetup(draft: SimpleSetupDraft, today: string): SimpleSetup {
+  calendarOrdinal(today);
+  const profile = validateSimplePayProfile({
+    employment: {
+      birthDate: draft.birthDate.trim(),
+      startedOn: draft.startedOn.trim(),
+      leaveBalanceAsOf: draft.leaveBalanceAsOf.trim(),
+      remainingAnnualLeaveDays: whole(draft.remainingDays),
+      annualLeaveDaysOverride: draft.annualOverride.trim() ? whole(draft.annualOverride) : null,
+    },
+    rates: [{
+      effectiveFrom: draft.effectiveFrom.trim(),
+      unit: draft.unit,
+      agreement: draft.agreement,
+      netMinorUnits: parseMoneyMinor(draft.net),
+      grossMinorUnits: parseMoneyMinor(draft.gross),
+      weeklyMinutes: parseSimpleHours(draft.weeklyHours),
+      paidMonthlyMinutes: draft.paidMonthlyHours.trim() ? parseSimpleHours(draft.paidMonthlyHours) : null,
+    }],
+  });
+  if (profile.employment.leaveBalanceAsOf > today)
+    throw new Error('FUTURE_OPENING_BALANCE');
+  const benefits = draft.benefits.trim() ? parseMoneyMinor(draft.benefits) : null;
+  const compensationDays = draft.compensationDays.trim() ? whole(draft.compensationDays) : 30;
+  if ((benefits !== null && benefits < 0) || compensationDays < 30 || compensationDays > 366)
+    throw new Error('INVALID_SEVERANCE_SETUP');
+  return {
+    profile,
+    holidayPolicy: draft.holidayPolicy,
+    deductionPolicy: draft.deductionPolicy,
+    qualifyingLeaveServiceConfirmed: draft.serviceConfirmed,
+    severance: {
+      qualifyingServiceConfirmed: draft.serviceConfirmed,
+      termination: 'hypothetical',
+      monthlyBenefitsMinorUnits: benefits,
+      compensationDaysPerYear: compensationDays,
+    },
+  };
+}
+
+export type SimpleEarningsView =
+  | { status: 'unconfigured'; startDay: number }
+  | {
+      status: 'ready';
+      stored: SimpleStoredEarnings;
+      period: ReturnType<typeof customPayPeriodBounds>;
+      report: SimpleDashboardReport;
+    };
+
+export async function loadSimpleEarningsViewFromSources(
+  date: string,
+  sources: {
+    readStartDay: () => Promise<number>;
+    readJournal: () => Promise<SimpleStoredEarnings | null>;
+  },
+  selectedPeriodKey?: string,
+): Promise<SimpleEarningsView> {
+  const startDay = await sources.readStartDay();
+  const key = selectedPeriodKey ?? payPeriodForDate(date, startDay);
+  const period = customPayPeriodBounds(key, startDay);
+  const stored = await sources.readJournal();
+  if (await sources.readStartDay() !== startDay) throw new Error('STALE_PAY_PERIOD');
+  if (stored === null) return { status: 'unconfigured', startDay };
+  return {
+    status: 'ready',
+    stored,
+    period,
+    report: estimateSimpleDashboard(
+      stored.inputs,
+      date,
+      startDay,
+      stored.qualifyingLeaveServiceConfirmed,
+      stored.severance,
+      key,
+    ),
+  };
+}

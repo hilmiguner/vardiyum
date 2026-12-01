@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { Alert, Pressable, Share, Text, TextInput, View } from 'react-native';
+import { Alert, AppState, Pressable, Share, Text, TextInput, View } from 'react-native';
+import { SimpleEarningsContent } from '../../components/simple-earnings-panel';
 import { useTranslation } from 'react-i18next';
 
 import { Action, Heading, Muted, Page, Panel } from '../../components/ui';
@@ -372,6 +373,47 @@ function AdjustmentEditor({
 
 export default function EarningsScreen() {
   const { t, i18n } = useTranslation();
+  const { schedule, loading, error, reload } = useAppState();
+  const [legacy, setLegacy] = useState(false);
+  const [clock, setClock] = useState(() => Date.now());
+  const tr = i18n.language.startsWith('tr');
+  useFocusEffect(
+    useCallback(() => {
+      const refresh = () => setClock(Date.now());
+      refresh();
+      const timer = setInterval(refresh, 15_000);
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') refresh();
+      });
+      return () => {
+        clearInterval(timer);
+        subscription.remove();
+      };
+    }, []),
+  );
+  if (loading || error) {
+    return (
+      <Page title={t('earnings')}>
+        <Panel>
+          <Muted>{loading ? t('loading') : t('databaseError')}</Muted>
+          {error ? <Action label={t('retry')} onPress={() => void reload()} /> : null}
+        </Panel>
+      </Page>
+    );
+  }
+  if (legacy) return <LegacyEarningsScreen onBack={() => setLegacy(false)} />;
+  return (
+    <Page title={t('earnings')} subtitle={tr ? 'Maaş, mesai ve izin takibi' : 'Pay, overtime and leave'}>
+      <SimpleEarningsContent
+        date={calendarDateInZone(schedule.timeZone, new Date(clock))}
+        onLegacy={() => setLegacy(true)}
+      />
+    </Page>
+  );
+}
+
+function LegacyEarningsScreen({ onBack }: { onBack: () => void }) {
+  const { t, i18n } = useTranslation();
   const c = usePalette();
   const { schedule } = useAppState();
   const [monthInput, setMonthInput] = useState(() =>
@@ -474,7 +516,11 @@ export default function EarningsScreen() {
     ]);
   };
   return (
-    <Page title={t('earnings')} subtitle={t('earnSubtitle')}>
+    <Page title={locale === 'tr' ? 'Eski kazanç raporları' : 'Legacy earnings reports'} subtitle={t('earnSubtitle')}>
+      <Panel>
+        <Muted>{locale === 'tr' ? 'Eski raporlar yeni kazanç tahminine dahil edilmez.' : 'Legacy reports are not included in the new earnings estimate.'}</Muted>
+        <Action label={locale === 'tr' ? 'Sade kazanca dön' : 'Back to simple earnings'} onPress={onBack} />
+      </Panel>
       <Panel>
         <Heading>{t('earnChooseMonth')}</Heading>
         <InputField

@@ -354,7 +354,7 @@ const resources = {
         'Henüz Kazanç raporu, ücret profilleri veya CSV/JSON bu özel dönem beyanını kullanmaz. Hesaplama ve eski aylık mola geçmişi değişmez.',
       payPeriodPreferenceTitle: 'Maaş dönemi başlangıcı (hazırlık)',
       payPeriodPreferenceExplanation:
-        'Maaş dönemin ayın 1’i dışında başlayabilir. Başlangıç günü takvim ayı raporunu değiştirmez; doğrulanmış özel dönem tahminleri ayrı görüntülenir.',
+        'Maaş dönemin ayın 1’i dışında başlayabilir. Bugün ve sade Kazanç ekranları bu başlangıç gününü kullanır.',
       payPeriodPreferenceStartDay: 'Dönem başlangıç günü (1–28)',
       payPeriodPreferenceHint:
         'Örneğin 26 seçilirse dönem ayın 26’sında başlar ve sonraki ayın 25’inde biter. 29–31 Şubat ayı nedeniyle bu sürümde desteklenmiyor.',
@@ -365,7 +365,7 @@ const resources = {
       payPeriodPreferenceSaved: 'Maaş dönemi başlangıç tercihi cihazda kaydedildi.',
       payPeriodPreferenceError: 'Maaş dönemi tercihi okunamadı veya kaydedilemedi',
       payPeriodPreferenceNotEnabled:
-        'Takvim ayı raporu korunur. 2–28 seçersen özel dönem tahmini desteklenen ücret ve mola kaynakları doğrulanınca ayrıca gösterilir. Desteklenmeyen profil geçişlerinde tutar gösterilmez.',
+        'Eski takvim ayı raporları korunur. Yeni dönemde zam veya kısmi ücret varsa teyitli dönem tutarı gerekebilir.',
       greeting: 'Bugünkü planın',
       nextShift: 'Sonraki gün',
       shiftToday: 'Bugünkü vardiya',
@@ -1072,7 +1072,7 @@ const resources = {
         'Earnings reports, pay profiles and CSV/JSON exports do not yet use this custom-period declaration. Calendar-month reports and existing break history are unchanged.',
       payPeriodPreferenceTitle: 'Pay period start (preparation)',
       payPeriodPreferenceExplanation:
-        'Your pay period can start after the 1st. Calendar-month reports stay unchanged; verified custom-period estimates are shown separately.',
+        'Your pay period can start after the 1st. Today and simple Earnings use this start day.',
       payPeriodPreferenceStartDay: 'Period start day (1–28)',
       payPeriodPreferenceHint:
         'For example, 26 means the period starts on the 26th and closes on the 25th of the following month. Days 29–31 are not supported yet because of February.',
@@ -1083,7 +1083,7 @@ const resources = {
       payPeriodPreferenceSaved: 'Your pay period start preference was saved on this device.',
       payPeriodPreferenceError: 'Could not read or save pay period preference',
       payPeriodPreferenceNotEnabled:
-        'Calendar-month reports remain available. When you choose day 2–28, a separate custom-period estimate appears only with verified pay and break sources. Unsupported profile transitions never show an amount.',
+        'Legacy calendar-month reports remain available. A raise or partial period may require a confirmed period base.',
       greeting: 'Your plan today',
       nextShift: 'Next day',
       shiftToday: "Today's shift",
