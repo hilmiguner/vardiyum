@@ -9,7 +9,17 @@ import {
   type SimpleSetupDraft,
   type SimpleEarningsView,
 } from '../domain/simple-earnings-view';
-import { formatMoneyMinor } from '../domain/money-text';
+import { formatMoneyMinor, minorUnitsToInput } from '../domain/money-text';
+import {
+  buildRateChange,
+  buildPolicyChange,
+  buildPeriodBaseChange,
+  rateDraft,
+  durationInput,
+  type SimpleRateDraft,
+} from '../domain/simple-pay-settings-view';
+import { simplePeriodBaseSource } from '../domain/simple-period-base';
+import type { SimplePolicyRevision } from '../domain/simple-pay-policy';
 import { payPeriodForDate } from '../domain/pay-period';
 import {
   adjacentSimplePeriod,
@@ -491,6 +501,123 @@ function Summary({
   );
 }
 
+
+type PaySettingsMode = 'rate' | 'policy' | 'base';
+
+function PaySettingsForm({
+  mode,
+  view,
+  date,
+  busy,
+  onSave,
+  onCancel,
+  onError,
+}: {
+  mode: PaySettingsMode;
+  view: Extract<SimpleEarningsView, { status: 'ready' }>;
+  date: string;
+  busy: boolean;
+  onSave: (change: SimpleEarningsChange) => void;
+  onCancel: () => void;
+  onError: (error: unknown) => void;
+}) {
+  const { l, locale } = useCopy();
+  const { stored, period } = view;
+  const rates = stored.inputs.profile.rates;
+  const lastRate = rates[rates.length - 1];
+  const history = stored.inputs.policyHistory ?? [];
+  const lastPolicy = history[history.length - 1];
+  const base = stored.inputs.confirmedBases?.find((row) => row.periodKey === period.periodKey && row.startDay === period.startDay);
+  const [rate, setRate] = useState(() => rateDraft(lastRate, date));
+  const [policy, setPolicy] = useState<SimplePolicyRevision>(() => ({
+    effectiveFrom: date,
+    holidayPolicy: lastPolicy ? lastPolicy.holidayPolicy : stored.inputs.holidayPolicy,
+    deductionPolicy: lastPolicy ? lastPolicy.deductionPolicy : stored.inputs.deductionPolicy,
+  }));
+  const [net, setNet] = useState(base ? minorUnitsToInput(base.netMinorUnits) : '');
+  const [gross, setGross] = useState(base ? minorUnitsToInput(base.grossMinorUnits) : '');
+  const [paid, setPaid] = useState(base ? durationInput(base.paidMinutes) : '');
+  const money = (value: number) => formatMoneyMinor(value, 'TRY', locale);
+  const editRate = <K extends keyof SimpleRateDraft>(key: K, value: SimpleRateDraft[K]) =>
+    setRate((old) => ({ ...old, [key]: value }));
+  const save = () => {
+    if (busy) return;
+    try {
+      const change = mode === 'rate'
+        ? buildRateChange(stored, rate, date)
+        : mode === 'policy'
+          ? buildPolicyChange(stored, policy, date)
+          : buildPeriodBaseChange(stored, period, net, gross, paid);
+      Alert.alert(
+        l('Bilgileri kaydet', 'Save details'),
+        mode === 'base'
+          ? l('Girilen temel tutar, mesai eklenmeden ve ücretsiz izin düşülmeden önceki tutardır. Onaylıyor musun?', 'Confirm the base amounts before overtime and unpaid leave deductions.')
+          : l('Yeni kayıt belirtilen tarihten itibaren hesaplamaları etkiler. Önceki kayıtlar korunur.', 'The new record affects estimates from its effective date. Earlier records are preserved.'),
+        [
+          { text: l('Vazgeç', 'Cancel'), style: 'cancel' },
+          { text: l('Kaydet', 'Save'), onPress: () => onSave(change) },
+        ],
+      );
+    } catch (error) {
+      onError(error);
+    }
+  };
+  return (
+    <Panel>
+      {mode === 'rate' ? (
+        <>
+          <Heading>{l('Yeni ücret bilgisi', 'New pay details')}</Heading>
+          <Muted>{l('Zam veya ücret değişikliği için yeni tarihli kayıt oluştur. Önceki ücretleri değiştirmez.', 'Add a dated record for a raise or pay change. Earlier rates are retained.')}</Muted>
+          <Field label={l('Geçerlilik tarihi (YYYY-AA-GG)', 'Effective date (YYYY-MM-DD)')} value={rate.effectiveFrom} onChange={(v) => editRate('effectiveFrom', v)} />
+          <Muted>{l('Son kayıt tarihi: ', 'Last recorded date: ')}{lastRate.effectiveFrom}</Muted>
+          <Option label={l('Aylık ücret', 'Monthly pay')} selected={rate.unit === 'monthly'} onPress={() => editRate('unit', 'monthly')} />
+          <Option label={l('Saatlik ücret', 'Hourly pay')} selected={rate.unit === 'hourly'} onPress={() => editRate('unit', 'hourly')} />
+          <Option label={l('Sabit net anlaşma', 'Fixed net agreement')} selected={rate.agreement === 'fixed_net'} onPress={() => editRate('agreement', 'fixed_net')} />
+          <Option label={l('Brüt ücret anlaşması', 'Gross-based agreement')} selected={rate.agreement === 'gross_based'} onPress={() => editRate('agreement', 'gross_based')} />
+          <Field label={l('Net ücret (TL)', 'Net pay (TRY)')} numeric value={rate.net} onChange={(v) => editRate('net', v)} />
+          <Field label={l('Brüt ücret (TL)', 'Gross pay (TRY)')} numeric value={rate.gross} onChange={(v) => editRate('gross', v)} />
+          <Field label={l('Haftalık süre (saat:dakika, ör. 45:00)', 'Weekly duration (hours:minutes, e.g. 45:00)')} value={rate.weekly} onChange={(v) => editRate('weekly', v)} />
+          <Field label={l('Aylık ücret saati (ör. 225:00, bilinmiyorsa boş)', 'Paid monthly hours (e.g. 225:00, blank if unknown)')} value={rate.monthly} onChange={(v) => editRate('monthly', v)} />
+          <Heading>{l('Ücret geçmişi', 'Pay history')}</Heading>
+          {[...rates].reverse().map((row) => (
+            <Muted key={row.effectiveFrom}>{row.effectiveFrom} · {money(row.netMinorUnits)} {l('net', 'net')} / {money(row.grossMinorUnits)} {l('brüt', 'gross')} · {row.unit === 'monthly' ? l('aylık', 'monthly') : l('saatlik', 'hourly')}</Muted>
+          ))}
+        </>
+      ) : mode === 'policy' ? (
+        <>
+          <Heading>{l('Ödeme kuralları', 'Payment rules')}</Heading>
+          <Muted>{l('İşyerinden teyit ettiğin kuralların geçerli olduğu ilk günü gir. Bilinmeyen kuralı tahmin etme.', 'Enter the first date of employer-confirmed rules. Leave unknown rules unconfirmed.')}</Muted>
+          <Field label={l('Geçerlilik tarihi (YYYY-AA-GG)', 'Effective date (YYYY-MM-DD)')} value={policy.effectiveFrom} onChange={(effectiveFrom) => setPolicy((old) => ({ ...old, effectiveFrom }))} />
+          {lastPolicy ? <Muted>{l('Son kayıt tarihi: ', 'Last recorded date: ')}{lastPolicy.effectiveFrom}</Muted> : null}
+          <Heading>{l('Tatil mesaisi', 'Holiday overtime')}</Heading>
+          {([null, 'double_additional', 'double_total_base_paid'] as const).map((value) => (
+            <Option key={value ?? 'unknown'} label={value === null ? l('Bilinmiyor', 'Unknown') : value === 'double_additional' ? l('Normal ücrete ilave 2 kat', 'Additional 2× pay') : l('Toplam 2 kat, normal ücret zaten ödeniyor', 'Total 2×, base already paid')} selected={policy.holidayPolicy === value} onPress={() => setPolicy((old) => ({ ...old, holidayPolicy: value }))} />
+          ))}
+          <Heading>{l('Ücretsiz izin kesintisi', 'Unpaid leave deduction')}</Heading>
+          <Option label={l('Bilinmiyor', 'Unknown')} selected={policy.deductionPolicy === null} onPress={() => setPolicy((old) => ({ ...old, deductionPolicy: null }))} />
+          <Option label={l('Teyitli ücret dakikasına göre', 'Confirmed paid minutes')} selected={policy.deductionPolicy === 'confirmed_paid_minutes'} onPress={() => setPolicy((old) => ({ ...old, deductionPolicy: 'confirmed_paid_minutes' }))} />
+          <Heading>{l('Kural geçmişi', 'Policy history')}</Heading>
+          {[{ effectiveFrom: stored.inputs.profile.employment.startedOn, holidayPolicy: stored.inputs.holidayPolicy, deductionPolicy: stored.inputs.deductionPolicy }, ...history].map((row, index) => (
+            <Muted key={index + ':' + row.effectiveFrom}>{index === 0 ? l('İlk kurulum', 'Initial setup') : row.effectiveFrom} · {row.holidayPolicy === null ? l('Tatil bilinmiyor', 'Holiday unknown') : row.holidayPolicy === 'double_additional' ? l('İlave 2 kat', 'Additional 2×') : l('Toplam 2 kat', 'Total 2×')} · {row.deductionPolicy === null ? l('Kesinti bilinmiyor', 'Deduction unknown') : l('Ücret dakikası', 'Paid minutes')}</Muted>
+          ))}
+        </>
+      ) : (
+        <>
+          <Heading>{l('Dönem temel ücretini teyit et', 'Confirm period base pay')}</Heading>
+          <Muted>{period.startDate} – {period.endDateInclusive}</Muted>
+          <Muted>{l('Kısmi çalışma veya dönem içi ücret değişimi için işyerinden teyit edilen, mesai ve ücretsiz izin kesintisi öncesi temel tutarları gir. Gün sayısından otomatik oranlama yapılmaz.', 'Enter employer-confirmed base amounts before overtime and unpaid leave deductions. No automatic day proration.')}</Muted>
+          {base ? <Muted>{l('Önceki teyitli değerler gösteriliyor. Yeniden kontrol et.', 'Previous confirmed values are shown. Review them again.')}</Muted> : null}
+          <Field label={l('Temel net ücret (TL)', 'Net base pay (TRY)')} numeric value={net} onChange={setNet} />
+          <Field label={l('Temel brüt ücret (TL)', 'Gross base pay (TRY)')} numeric value={gross} onChange={setGross} />
+          <Field label={l('Kesinti öncesi ücret süresi (saat:dakika)', 'Paid duration before deductions (hours:minutes)')} value={paid} onChange={setPaid} />
+        </>
+      )}
+      <Action label={l('Kaydet', 'Save')} disabled={busy} onPress={save} />
+      <Action label={l('Vazgeç', 'Cancel')} disabled={busy} onPress={onCancel} />
+    </Panel>
+  );
+}
+
 function ReadyEarnings({
   view,
   date,
@@ -505,6 +632,7 @@ function ReadyEarnings({
   const { l } = useCopy();
   const c = usePalette();
   const [editor, setEditor] = useState<{ draft: SimpleEntryDraft; id?: string } | null>(null);
+  const [settings, setSettings] = useState<PaySettingsMode | null>(null);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const { stored, period } = view;
@@ -539,6 +667,12 @@ function ReadyEarnings({
   const showError = (reason: unknown) => {
     const code = reason instanceof Error ? reason.message : '';
     const messages: Record<string, string> = {
+      NON_INCREASING_RATE_DATE: l('Yeni ücret tarihi son kayıt tarihinden ileri olmalı.', 'The new rate date must be later than the last recorded date.'),
+      FUTURE_PAY_CHANGE: l('Gerçekleşmemiş ücret değişikliği kaydedilemez.', 'Future pay changes cannot be recorded yet.'),
+      INVALID_SIMPLE_POLICY_HISTORY: l('Kural tarihi işe girişten önce veya son kural tarihinden önce ya da aynı gün olamaz.', 'The rule date must be on or after employment start and later than the last rule.'),
+      INVALID_PAY_DURATION: l('Süreyi saat:dakika biçiminde gir (ör. 45:00).', 'Enter duration as hours:minutes (e.g. 45:00).'),
+      INVALID_SIMPLE_PERIOD_BASE: l('Teyitli tutarları ve ücret süresini kontrol et.', 'Check the confirmed amounts and paid duration.'),
+      STALE_SIMPLE_PERIOD_BASE: l('Ücret geçmişi değişti. Yeniden teyit et.', 'Pay history changed. Confirm again.'),
       INVALID_ENTRY_DURATION: l(
         'Saat 0–24, dakika 0–59 olmalı. Toplam süre 1 dakika ile 24 saat arasında olmalı.',
         'Use 0–24 hours and 0–59 minutes; total must be 1 minute to 24 hours.',
@@ -585,6 +719,7 @@ function ReadyEarnings({
     void saveSimpleEarningsChange(stored.revision, change)
       .then(() => {
         setEditor(null);
+        setSettings(null);
         refresh();
       })
       .catch(showError)
@@ -633,6 +768,10 @@ function ReadyEarnings({
   const changeField = (field: 'date' | 'hours' | 'minutes', value: string) =>
     setEditor((old) => (old ? { ...old, draft: { ...old.draft, [field]: value } } : null));
   const draft = editor?.draft;
+  if (settings) {
+    return <PaySettingsForm mode={settings} view={view} date={date} busy={busy} onSave={commit} onCancel={() => setSettings(null)} onError={showError} />;
+  }
+  const canConfirmBase = simplePeriodBaseSource(stored.inputs.profile, period.periodKey, period.startDay) !== null;
   return (
     <>
       <Panel>
@@ -665,6 +804,12 @@ function ReadyEarnings({
         )}
       </Panel>
       <Summary view={view} />
+      <Panel>
+        <Heading>{l('Ücret bilgileri', 'Pay details')}</Heading>
+        <Action label={l('Yeni ücret / zam kaydı', 'New pay / raise')} disabled={!!editor || busy} onPress={() => setSettings('rate')} />
+        <Action label={l('Ödeme kurallarını güncelle', 'Update payment rules')} disabled={!!editor || busy} onPress={() => setSettings('policy')} />
+        {canConfirmBase ? <Action label={l('Dönem temel ücretini teyit et', 'Confirm period base pay')} disabled={!!editor || busy} onPress={() => setSettings('base')} /> : null}
+      </Panel>
       <Panel>
         <Heading>{l('Mesai ve izin', 'Overtime and leave')}</Heading>
         {!editor ? (

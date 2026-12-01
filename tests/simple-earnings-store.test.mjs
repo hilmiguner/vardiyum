@@ -15,6 +15,7 @@ import {
 import { estimateSimpleEarningsPeriod } from '../src/domain/simple-earnings.ts';
 import { confirmSimplePeriodBase } from '../src/domain/simple-period-base.ts';
 import { customPayPeriodBounds } from '../src/domain/pay-period.ts';
+import { buildRateChange, buildPolicyChange, buildPeriodBaseChange, durationInput, parsePayDuration, rateDraft } from '../src/domain/simple-pay-settings-view.ts';
 import {
   adjacentSimplePeriod,
   buildSimpleEntryChange,
@@ -667,4 +668,75 @@ test('26-to-25 period list is end-exclusive, sorted and never edits another peri
       ),
     /ENTRY_NOT_IN_PERIOD/,
   );
+});
+
+test('pay settings preserve exact minute and money input across a draft roundtrip', () => {
+  const draft = rateDraft({ ...rate, weeklyMinutes: 2701, paidMonthlyMinutes: 13517, netMinorUnits: 4500025 }, '2026-07-15');
+  assert.equal(draft.net, '45000.25');
+  assert.equal(draft.weekly, '45:01');
+  assert.equal(draft.monthly, '225:17');
+  assert.equal(parsePayDuration(draft.weekly), 2701);
+  assert.equal(parsePayDuration(draft.monthly), 13517);
+  assert.equal(durationInput(null), '');
+  assert.equal(parsePayDuration('0:00'), 0);
+  assert.equal(parsePayDuration('744:00'), 44640);
+  for (const bad of ['', '-1', '1:60', '1:5', '1.25', '745', '744:01']) assert.throws(() => parsePayDuration(bad), /INVALID_PAY_DURATION/);
+});
+
+test('raise form appends exact rate and does not reprice earlier periods', async (t) => {
+  const db = fixture(t);
+  const initial = await appendSimpleEarningsChange(store(db), 0, setup);
+  const change = buildRateChange(initial, { ...rateDraft(rate, '2026-08-01'), net: '54000,25', gross: '81000', monthly: '' }, '2026-08-02');
+  const saved = await appendSimpleEarningsChange(store(db), 1, change);
+  assert.equal(saved.inputs.profile.rates[1].netMinorUnits, 5_400_025);
+  assert.equal(saved.inputs.profile.rates[1].paidMonthlyMinutes, null);
+  assert.equal(estimateSimpleEarningsPeriod(saved.inputs, '2026-07', 1).total.netMinorUnits, 4_500_000);
+  assert.equal(estimateSimpleEarningsPeriod(saved.inputs, '2026-08', 1).total.netMinorUnits, 5_400_025);
+  assert.deepEqual(await readSimpleEarnings(store(db)), saved);
+});
+
+test('raise form rejects duplicate or future date and invalid pay before persistence', async (t) => {
+  const db = fixture(t);
+  const initial = await appendSimpleEarningsChange(store(db), 0, setup);
+  const before = rows(db);
+  for (const draft of [rateDraft(rate, rate.effectiveFrom), rateDraft(rate, '2026-08-03'), { ...rateDraft(rate, '2026-08-01'), gross: '1' }, { ...rateDraft(rate, '2026-08-01'), weekly: '0' }]) {
+    assert.throws(() => buildRateChange(initial, draft, '2026-08-02'));
+  }
+  assert.deepEqual(rows(db), before);
+});
+
+test('dated rule form keeps explicit unknown and prior policy intact', async (t) => {
+  const db = fixture(t);
+  const initial = await appendSimpleEarningsChange(store(db), 0, setup);
+  const policy = { effectiveFrom: '2026-08-01', holidayPolicy: null, deductionPolicy: null };
+  const saved = await appendSimpleEarningsChange(store(db), 1, buildPolicyChange(initial, policy, '2026-08-02'));
+  assert.equal(saved.inputs.holidayPolicy, 'double_additional');
+  assert.deepEqual(saved.inputs.policyHistory, [policy]);
+  assert.throws(() => buildPolicyChange(saved, policy, '2026-08-02'), /INVALID_SIMPLE_POLICY_HISTORY/);
+  assert.throws(() => buildPolicyChange(saved, { ...policy, effectiveFrom: '2026-08-03' }, '2026-08-02'), /FUTURE_PAY_CHANGE/);
+  assert.deepEqual(await readSimpleEarnings(store(db)), saved);
+});
+
+test('period base form binds actual reviewed period and cannot overwrite regular full salary', async (t) => {
+  const db = fixture(t);
+  const initial = await appendSimpleEarningsChange(store(db), 0, setup);
+  assert.throws(() => buildPeriodBaseChange(initial, julyPeriod, '49500', '74250', '225:00'), /SIMPLE_PERIOD_BASE_NOT_APPLICABLE/);
+  const raised = await appendSimpleEarningsChange(store(db), 1, buildRateChange(initial, { ...rateDraft(rate, '2026-07-15'), net: '54000', gross: '81000' }, '2026-08-02'));
+  const change = buildPeriodBaseChange(raised, julyPeriod, '49500,25', '74250', '225:17');
+  const saved = await appendSimpleEarningsChange(store(db), 2, change);
+  assert.equal(saved.inputs.confirmedBases[0].paidMinutes, 13517);
+  assert.equal(estimateSimpleEarningsPeriod(saved.inputs, '2026-07', 1).total.netMinorUnits, 4_950_025);
+  assert.equal(estimateSimpleEarningsPeriod(saved.inputs, '2026-08', 1).total.netMinorUnits, 5_400_000);
+  assert.throws(() => buildPeriodBaseChange(raised, julyPeriod, '49500', '1', '225'), /INVALID_SIMPLE_PERIOD_BASE/);
+  assert.throws(() => buildPeriodBaseChange(raised, julyPeriod, '49500', '74250', ''), /INVALID_PAY_DURATION/);
+});
+
+test('stale settings form cannot overwrite a newer journal revision', async (t) => {
+  const db = fixture(t);
+  const initial = await appendSimpleEarningsChange(store(db), 0, setup);
+  const change = buildRateChange(initial, rateDraft(rate, '2026-08-01'), '2026-08-02');
+  await appendSimpleEarningsChange(store(db), 1, putOvertime());
+  const before = rows(db);
+  await assert.rejects(() => appendSimpleEarningsChange(store(db), 1, change), /STALE_SIMPLE_REVISION/);
+  assert.deepEqual(rows(db), before);
 });
