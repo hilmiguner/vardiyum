@@ -120,6 +120,7 @@ function Option({
 
 function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
   const { l } = useCopy();
+  const c = usePalette();
   const [draft, setDraft] = useState<SimpleSetupDraft>(() => ({
     birthDate: '',
     startedOn: '',
@@ -211,6 +212,7 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
           'Set this up once. Your existing records remain unchanged. Enter known net and gross amounts; the app does not calculate taxes.',
         )}
       </Muted>
+      <Heading>{l('Ücret türü', 'Pay frequency')}</Heading>
       <Option
         label={l('Aylık ücret', 'Monthly pay')}
         selected={draft.unit === 'monthly'}
@@ -221,16 +223,24 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
         selected={draft.unit === 'hourly'}
         onPress={() => set('unit', 'hourly')}
       />
+      <View style={{ height: 1, backgroundColor: c.border, marginVertical: 8 }} />
+      <Heading>{l('Maaş anlaşması', 'Pay agreement')}</Heading>
       <Option
-        label={l('Sabit net anlaşma', 'Fixed net agreement')}
+        label={l('Net maaş sabit', 'Fixed net pay')}
         selected={draft.agreement === 'fixed_net'}
         onPress={() => set('agreement', 'fixed_net')}
       />
       <Option
-        label={l('Brüt ücret anlaşması', 'Gross-based agreement')}
+        label={l('Brüt maaş sabit', 'Fixed gross pay')}
         selected={draft.agreement === 'gross_based'}
         onPress={() => set('agreement', 'gross_based')}
       />
+      <Muted>
+        {l(
+          'Brüt maaşta ele geçen tutar kesintilerle değişebilir.',
+          'Take-home pay can change with deductions on gross pay.',
+        )}
+      </Muted>
       {field('net', l('Net ücret (TL)', 'Net pay (TRY)'), true)}
       {field('gross', l('Brüt ücret (TL)', 'Gross pay (TRY)'), true)}
       {field(
@@ -241,30 +251,30 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
       {field(
         'paidMonthlyHours',
         l(
-          'Teyitli aylık ücret saati (bilinmiyorsa boş)',
-          'Confirmed monthly paid hours (optional)',
+          'Aylık ücretin karşılığı kaç saat? (Bilmiyorsan boş bırak)',
+          'Hours covered by monthly pay (optional)',
         ),
         true,
       )}
       <Muted>
         {l(
-          'Saatlik aylık tahmin veya aylık ücrette mesai hesabı için teyitli saat gerekir. Varsayılan 225 saat uygulanmaz.',
-          'A confirmed paid-hours figure is needed for hourly monthly estimates or monthly-pay overtime. No default 225 hours is assumed.',
+          'Mesai hesabında saatlik ücretini bulmak için kullanılır.',
+          'Used to estimate your hourly pay for overtime.',
         )}
       </Muted>
       <Heading>{l('İş ve izin bilgileri', 'Employment and leave')}</Heading>
       {field('startedOn', l('İşe giriş (YYYY-AA-GG)', 'Employment start (YYYY-MM-DD)'))}
       {field('birthDate', l('Doğum tarihi (YYYY-AA-GG)', 'Birth date (YYYY-MM-DD)'))}
-      {field('leaveBalanceAsOf', l('İzin bakiyesinin tarihi', 'Opening leave balance date'))}
+      {field('leaveBalanceAsOf', l('Kalan izinlerini hangi tarihte öğrendin?', 'When was your leave balance checked?'))}
       {field(
         'remainingDays',
-        l('O tarihte kalan yıllık izin (gün)', 'Remaining annual leave on that date (days)'),
+        l('Kalan yıllık izin (gün)', 'Remaining annual leave (days)'),
         true,
       )}
       <Option
         label={l(
-          'Kesintisiz, hak kazandıran hizmet süremi doğruladım',
-          'I confirm continuous qualifying service',
+          'İşe girişten beri izin ve kıdem hesabımı etkileyen bir hizmet kesintim olmadı.',
+          'No break in service affecting my leave or severance.'
         )}
         selected={draft.serviceConfirmed}
         onPress={() => set('serviceConfirmed', !draft.serviceConfirmed)}

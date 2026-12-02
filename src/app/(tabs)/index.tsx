@@ -19,8 +19,8 @@ import { usePalette } from '../../theme/colors';
 
 function timeLabel(shift: ResolvedShift): string {
   if (shift.template.isRestDay) return '—';
-  const { startsAt, endsAt, endDayOffset } = shift.template;
-  return `${startsAt} – ${endsAt}${endDayOffset === 1 ? ' (+1)' : ''}`;
+  const { startsAt, endsAt } = shift.template;
+  return `${startsAt} – ${endsAt}`;
 }
 
 export default function TodayScreen() {
@@ -111,7 +111,6 @@ export default function TodayScreen() {
           <RoutineDayChecklist date={today} />
         </>
       )}
-      <Muted>{t('offline')}</Muted>
     </Page>
   );
 }

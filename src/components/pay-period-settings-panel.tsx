@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { Alert, TextInput, View } from 'react-native';
+import { Alert, TextInput } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { loadPayPeriodStartDay, savePayPeriodStartDay } from '../data/pay-period-repository';
@@ -127,9 +127,6 @@ export function PayPeriodSettingsPanel({ timeZone }: { timeZone: string }) {
             onPress={() => void save()}
             disabled={saving || parsed === null || previewError || parsed === storedDay}
           />
-          <View>
-            <Muted>{t('payPeriodPreferenceNotEnabled')}</Muted>
-          </View>
         </>
       )}
     </Panel>

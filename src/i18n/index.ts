@@ -352,14 +352,14 @@ const resources = {
       earnCustomBreakInvalid: 'Özel dönem mola kaydı geçersiz veya güncel değil',
       earnCustomBreakNotEnabled:
         'Henüz Kazanç raporu, ücret profilleri veya CSV/JSON bu özel dönem beyanını kullanmaz. Hesaplama ve eski aylık mola geçmişi değişmez.',
-      payPeriodPreferenceTitle: 'Maaş dönemi başlangıcı (hazırlık)',
+      payPeriodPreferenceTitle: 'Maaş hesaplama dönemi',
       payPeriodPreferenceExplanation:
-        'Maaş dönemin ayın 1’i dışında başlayabilir. Bugün ve sade Kazanç ekranları bu başlangıç gününü kullanır.',
+        'Maaşın hangi günden hangi güne hesaplanıyor?',
       payPeriodPreferenceStartDay: 'Dönem başlangıç günü (1–28)',
       payPeriodPreferenceHint:
-        'Örneğin 26 seçilirse dönem ayın 26’sında başlar ve sonraki ayın 25’inde biter. 29–31 Şubat ayı nedeniyle bu sürümde desteklenmiyor.',
+        'Takvim ayı için 1, 26–25 arası için 26 seç.',
       payPeriodPreferenceInvalid: '1–28 arasında bir tam gün seç.',
-      payPeriodPreviewDates: 'Örnek mevcut dönem: {{start}} – {{end}} ({{zone}})',
+      payPeriodPreviewDates: 'Maaş dönemi: {{start}} – {{end}}',
       payPeriodPreviewUnavailable: 'Bu saat diliminde dönem önizlemesi oluşturulamadı.',
       payPeriodPreferenceSave: 'Maaş dönemi tercihini kaydet',
       payPeriodPreferenceSaved: 'Maaş dönemi başlangıç tercihi cihazda kaydedildi.',
@@ -395,7 +395,7 @@ const resources = {
       noRoutines: 'Henüz rutin kuralı bulunmuyor.',
       reminderGlobalTitle: 'Yerel rutin hatırlatmaları',
       reminderGlobalExplanation:
-        'Rutinlerinde isteğe bağlı saat belirleyebilirsin. Bildirim izni yalnızca Etkinleştir düğmesine dokunduğunda istenir; internet veya hesap gerekmez.',
+        'Görevlerin için bildirim al.',
       reminderPermissionOn: 'Bildirimler etkin. Yaklaşan görevler cihazda planlanır.',
       reminderPermissionOff: 'Bildirimler kapalı; görevler yine çalışır.',
       reminderPermissionDenied:
@@ -403,7 +403,7 @@ const resources = {
       enableReminders: 'Bildirimleri etkinleştir',
       disableReminders: 'Bildirimleri kapat',
       reminderBestEffort:
-        'Önümüzdeki 14 gün için en fazla 48 hatırlatma planlanır (günde en fazla 6). İşletim sistemi teslim zamanını geciktirebilir; kesin alarm değildir.',
+        '14 gün içinde 48, günde 6 bildirim planlanabilir. Gecikmeler olabilir. Uygulamayı düzenli aç.',
       reminderTimeTitle: 'Hatırlatma saati (SS:DD, isteğe bağlı)',
       reminderTimeHint:
         'Boş bırakılırsa bildirim yok. Saat {{timeZone}} bölgesine göre yorumlanır; yaz/kış saati geçişindeki belirsiz saatler atlanır.',
@@ -459,9 +459,9 @@ const resources = {
       backupRestoreRows:
         '{{count}} kayıt aktarıldı. Bildirimler güvenlik için kapatıldı; yeniden açık onay vermelisin. Gerçek cihaz kabulü henüz yapılmadı.',
       backupRestoreRejected: 'Geri yükleme reddedildi. Mevcut veriler korunuyor.',
-      backupTitle: 'Şifreli yerel yedek (ilk sürüm)',
+      backupTitle: 'Şifreli yedek',
       backupDescription:
-        'Uygulamanın mevcut SQLite v8 kayıtlarını yeni, rastgele üretilmiş AES-256-GCM anahtarıyla şifreler. Dosya yalnızca sen paylaşmayı seçersen uygulama dışına çıkar. Anahtar dosyanın içinde değildir.',
+        'Verilerini yedekle. Yedek dosyasını ve kurtarma anahtarını güvenli bir yerde sakla.',
       backupCreate: 'Yeni şifreli yedek oluştur',
       backupRecoveryWarning:
         'UYARI: Bu 64 karakterlik kurtarma anahtarını yedek dosyasından AYRI ve güvenli bir yerde sakla. Kaybolursa bu yedeği açamayız. Anahtarı sohbetlere veya başkalarına gönderme.',
@@ -471,9 +471,9 @@ const resources = {
       backupHideKey: 'Anahtarı ekrandan gizle',
       backupError: 'Yedek oluşturulamadı',
       backupShareError: 'Şifreli yedek paylaşılamadı',
-      backupVerifyTitle: 'Yedek seç ve doğrula (yalnızca önizleme)',
+      backupVerifyTitle: 'Yedek kontrolü',
       backupPreviewOnlyWarning:
-        'Yedeği seçip anahtarı girerek şifre çözümünü, veri bütünlüğünü, tablo şemasını ve satır sayılarını kontrol edebilirsin. Bu aşamada hiçbir veri içeri alınmaz veya mevcut SQLite kayıtları değiştirilmez.',
+        'Yedeğini ve anahtarını seç. Bu kontrol mevcut verilerini değiştirmez.',
       backupSelectFile: 'Şifreli .vdb dosyasını seç',
       backupSelected: 'Şifreli dosya seçildi. Kurtarma anahtarını gir.',
       backupEnterKey: '64 karakterlik kurtarma anahtarı',
@@ -637,6 +637,10 @@ const resources = {
       dayNote: 'İsteğe bağlı açıklama',
       restoreCycle: 'Normal döngüye döndür',
       hoursAndMinutes: '{{hours}} sa {{minutes}} dk{{seconds}}',
+      plannedWorkDuration: 'Planlanan çalışma: {{duration}}',
+      plannedBreakShort: 'Mola: {{minutes}} dk',
+      showWorkDetails: 'Çalışma ayrıntıları',
+      hideWorkDetails: 'Çalışma ayrıntılarını kapat',
       wallClockDuration: 'Planlanan saat aralığı: {{duration}}',
       actualElapsedTime: 'Saat dilimine göre geçen süre: {{duration}}',
       unpaidBreakNotDeducted: 'Planlanan mola: {{breakMinutes}} dk (süreden düşülmedi)',
@@ -1070,14 +1074,14 @@ const resources = {
       earnCustomBreakInvalid: 'Invalid or stale custom-period break allocation',
       earnCustomBreakNotEnabled:
         'Earnings reports, pay profiles and CSV/JSON exports do not yet use this custom-period declaration. Calendar-month reports and existing break history are unchanged.',
-      payPeriodPreferenceTitle: 'Pay period start (preparation)',
+      payPeriodPreferenceTitle: 'Pay period',
       payPeriodPreferenceExplanation:
-        'Your pay period can start after the 1st. Today and simple Earnings use this start day.',
+        'Choose the first day of your pay period.',
       payPeriodPreferenceStartDay: 'Period start day (1–28)',
       payPeriodPreferenceHint:
-        'For example, 26 means the period starts on the 26th and closes on the 25th of the following month. Days 29–31 are not supported yet because of February.',
+        'Choose 1 for calendar months, or 26 for a 26–25 period.',
       payPeriodPreferenceInvalid: 'Choose a whole-number day from 1 to 28.',
-      payPeriodPreviewDates: 'Sample current period: {{start}} – {{end}} ({{zone}})',
+      payPeriodPreviewDates: 'Pay period: {{start}} – {{end}}',
       payPeriodPreviewUnavailable: 'Cannot preview the period in this time zone.',
       payPeriodPreferenceSave: 'Save pay period preference',
       payPeriodPreferenceSaved: 'Your pay period start preference was saved on this device.',
@@ -1113,7 +1117,7 @@ const resources = {
       noRoutines: 'No routine rules yet.',
       reminderGlobalTitle: 'Local routine reminders',
       reminderGlobalExplanation:
-        'Give routines an optional reminder time. Notification permission is requested only after tapping Enable; no internet or account is needed.',
+        'Get reminders for your tasks.',
       reminderPermissionOn: 'Reminders enabled. Upcoming tasks are scheduled on this device.',
       reminderPermissionOff: 'Reminders are off; your checklists still work.',
       reminderPermissionDenied:
@@ -1121,7 +1125,7 @@ const resources = {
       enableReminders: 'Enable reminders',
       disableReminders: 'Disable reminders',
       reminderBestEffort:
-        'Up to 48 reminders are scheduled across 14 days (max 6 per day). The OS may delay delivery; these are not exact alarms.',
+        'Up to 48 reminders over 14 days, 6 per day. Delays are possible. Open the app regularly.',
       reminderTimeTitle: 'Reminder time (HH:mm, optional)',
       reminderTimeHint:
         'Leave blank for no reminder. Clock time uses {{timeZone}}; ambiguous or nonexistent DST times are skipped.',
@@ -1177,9 +1181,9 @@ const resources = {
       backupRestoreRows:
         '{{count}} records imported. Notifications were switched off pending fresh consent. Native-device acceptance is not yet complete.',
       backupRestoreRejected: 'Restore rejected. Existing data remains protected.',
-      backupTitle: 'Encrypted local backup (first release)',
+      backupTitle: 'Encrypted backup',
       backupDescription:
-        'Encrypts your current SQLite v8 records with a fresh, random AES-256-GCM key. The file only leaves the app when you explicitly share it. The key is not in the file.',
+        'Back up your data. Keep the backup file and recovery key in a safe place.',
       backupCreate: 'Create encrypted backup',
       backupRecoveryWarning:
         'WARNING: Store this 64-character recovery key SECURELY and SEPARATELY from the encrypted file. Losing it makes the backup unrecoverable. Do not send the key in chats or share it.',
@@ -1189,9 +1193,9 @@ const resources = {
       backupHideKey: 'Hide recovery key',
       backupError: 'Failed to create backup',
       backupShareError: 'Unable to share encrypted file',
-      backupVerifyTitle: 'Select and verify backup (preview only)',
+      backupVerifyTitle: 'Check a backup',
       backupPreviewOnlyWarning:
-        'Choose a backup and enter its key to verify decryption, integrity, local schema compatibility and record counts. This phase never imports data or changes the existing SQLite database.',
+        'Choose a backup and enter its key. Checking it does not change your current data.',
       backupSelectFile: 'Choose encrypted .vdb file',
       backupSelected: 'Encrypted file selected. Enter its recovery key.',
       backupEnterKey: '64-character recovery key',
@@ -1355,6 +1359,10 @@ const resources = {
       dayNote: 'Optional note',
       restoreCycle: 'Restore repeating cycle',
       hoursAndMinutes: '{{hours}}h {{minutes}}m{{seconds}}',
+      plannedWorkDuration: 'Planned work: {{duration}}',
+      plannedBreakShort: 'Break: {{minutes}} min',
+      showWorkDetails: 'Work details',
+      hideWorkDetails: 'Hide work details',
       wallClockDuration: 'Scheduled wall-clock duration: {{duration}}',
       actualElapsedTime: 'Elapsed time by time zone: {{duration}}',
       unpaidBreakNotDeducted: 'Planned break: {{breakMinutes}} min (not deducted)',

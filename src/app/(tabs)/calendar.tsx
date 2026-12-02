@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Action, Heading, Muted, Page, Panel } from '../../components/ui';
 import { ScheduledDuration } from '../../components/scheduled-duration';
+import { RoutineDayChecklist } from '../../components/routine-day-checklist';
 import { BoundaryChoiceEditor } from '../../components/boundary-choice-editor';
 import { ActualWorkEditor } from '../../components/actual-work-editor';
 import { calendarEditorSourceKey } from '../../domain/calendar-editor-source';
@@ -21,11 +22,11 @@ import { usePalette } from '../../theme/colors';
 
 function timeLabel(template: ShiftTemplate): string {
   if (template.isRestDay) return '—';
-  return `${template.startsAt} – ${template.endsAt}${template.endDayOffset === 1 ? ' (+1)' : ''}`;
+  return `${template.startsAt} – ${template.endsAt}`;
 }
 
 export default function CalendarScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const { schedule, loading, error, changeDay, reload } = useAppState();
   const c = usePalette();
@@ -34,8 +35,14 @@ export default function CalendarScreen() {
   const [selectedDate, setSelectedDate] = useState(today);
   const [noteDraft, setNoteDraft] = useState<{ date: string; value: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [showWorkDetails, setShowWorkDetails] = useState(false);
 
   const ordinal = calendarOrdinal(visibleMonth);
+  const monthTitle = new Intl.DateTimeFormat(i18n.language.startsWith('tr') ? 'tr-TR' : 'en-US', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(ordinal * 86_400_000));
   const firstWeekday = (new Date(ordinal * 86_400_000).getUTCDay() + 6) % 7;
   const numberOfDays = calendarOrdinal(moveMonth(visibleMonth, 1)) - ordinal;
   const cells = Array.from({ length: firstWeekday + numberOfDays }, (_, index) =>
@@ -104,7 +111,7 @@ export default function CalendarScreen() {
               >
                 <Text style={{ color: c.text, fontSize: 22 }}>‹</Text>
               </Pressable>
-              <Heading>{visibleMonth.slice(0, 7)}</Heading>
+              <Heading>{monthTitle}</Heading>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t('nextMonth')}
@@ -260,20 +267,29 @@ export default function CalendarScreen() {
               />
             ) : null}
           </Panel>
+          <RoutineDayChecklist key={selectedDate} date={selectedDate} showHistory />
           {chosen && (
             <>
-              <BoundaryChoiceEditor
-                key={editorSourceKey + ':boundary'}
-                date={selectedDate}
-                template={chosen.template}
-                timeZone={schedule.timeZone}
+              <Action
+                label={t(showWorkDetails ? 'hideWorkDetails' : 'showWorkDetails')}
+                onPress={() => setShowWorkDetails((value) => !value)}
               />
-              <ActualWorkEditor
-                key={editorSourceKey + ':work'}
-                date={selectedDate}
-                template={chosen.template}
-                timeZone={schedule.timeZone}
-              />
+              {showWorkDetails ? (
+                <>
+                  <BoundaryChoiceEditor
+                    key={editorSourceKey + ':boundary'}
+                    date={selectedDate}
+                    template={chosen.template}
+                    timeZone={schedule.timeZone}
+                  />
+                  <ActualWorkEditor
+                    key={editorSourceKey + ':work'}
+                    date={selectedDate}
+                    template={chosen.template}
+                    timeZone={schedule.timeZone}
+                  />
+                </>
+              ) : null}
             </>
           )}
         </>
