@@ -352,3 +352,26 @@ test('new setup on today enables independent annual leave preview even without s
   });
   assert.deepEqual(initial.inputs.leave, []);
 });
+
+test('annual leave preview does not use stale service review after changing a reconciled unpaid entry', () => {
+  const today = '2026-07-25';
+  const reviewed = {
+    ...stored,
+    inputs: {
+      ...stored.inputs,
+      serviceReconciledThrough: today,
+      leave: [{ id: 'unpaid_1', date: '2026-07-24', kind: 'unpaid', unpaidMinutes: 60 }],
+    },
+  };
+  const entry = { type: 'leave', date: '2026-07-24', kind: 'annual', hours: '', minutes: '' };
+  assert.equal(
+    previewAnnualLeaveImpact(
+      reviewed,
+      { periodKey: '2026-07', startDay: 1 },
+      today,
+      entry,
+      'unpaid_1',
+    ),
+    null,
+  );
+});

@@ -222,6 +222,16 @@ export function previewAnnualLeaveImpact(
   const employment = stored.inputs.profile.employment;
   const before = stored.inputs.leave.find((row) => row.id === editingId);
   if (change.entry.kind !== 'annual' && before?.kind !== 'annual') return null;
+  // Editing a previously reconciled unpaid absence invalidates service review
+  // in the journal. Do not preview an accrual using that stale confirmation.
+  if (
+    stored.inputs.serviceReconciledThrough !== undefined &&
+    [before, change.entry].some(
+      (row) =>
+        row?.kind === 'unpaid' && row.date <= stored.inputs.serviceReconciledThrough!,
+    )
+  )
+    return null;
   // A historical edit inside an inclusive opening snapshot requires review.
   if (
     [before, change.entry].some(
