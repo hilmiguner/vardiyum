@@ -41,6 +41,7 @@ import type { SimpleEarningsChange } from '../domain/simple-earnings-store';
 import type { ShiftTemplate } from '../domain/shift-engine';
 import { usePalette } from '../theme/colors';
 import { Action, Heading, Muted, Panel } from './ui';
+import { NativeDateField } from './native-date-field';
 import { useSimpleEarningsView } from './use-simple-earnings-view';
 
 function useCopy(): { locale: 'tr' | 'en'; l: (tr: string, en: string) => string } {
@@ -152,14 +153,23 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
   type TextKey = {
     [K in keyof SimpleSetupDraft]: SimpleSetupDraft[K] extends string ? K : never;
   }[keyof SimpleSetupDraft];
-  const field = (key: TextKey, label: string, numeric = false) => (
-    <Field
-      label={label}
-      value={draft[key]}
-      onChange={(value) => set(key, value)}
-      numeric={numeric}
-    />
-  );
+  const field = (key: TextKey, label: string, numeric = false) =>
+    key === 'birthDate' || key === 'startedOn' || key === 'effectiveFrom' ? (
+      <NativeDateField
+        label={label}
+        value={draft[key]}
+        onChange={(value) => set(key, value)}
+        maximum={date}
+        initialDate={key === 'birthDate' ? '1990-01-01' : date}
+      />
+    ) : (
+      <Field
+        label={label}
+        value={draft[key]}
+        onChange={(value) => set(key, value)}
+        numeric={numeric}
+      />
+    );
   const save = () => {
     if (lock.current) return;
     try {
@@ -200,8 +210,8 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
       Alert.alert(
         l('Bilgileri kontrol et', 'Check your details'),
         l(
-          'Tarihleri YYYY-AA-GG biçiminde, ücretleri nokta veya virgülle ve saatleri 45 ya da 37,5 gibi gir. Net ücret brüt ücreti aşmamalı. Ücretin başlangıç tarihi işe giriş ile izin bakiyesi tarihi arasında olmalı.',
-          'Use YYYY-MM-DD dates, decimal money values and hours such as 45 or 37.5. Net must not exceed gross. The rate effective date must be between employment start and the opening leave date.',
+          'Tarihleri, ücretleri ve çalışma saatlerini kontrol et. Net ücret brüt ücreti aşmamalı.',
+          'Check dates, pay and work hours. Net pay must not exceed gross pay.',
         ),
       );
     }
@@ -260,12 +270,12 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
       )}
       {field(
         'effectiveFrom',
-        l('Bu ücretin geçerli olduğu ilk gün', 'Rate effective date (YYYY-MM-DD)'),
+        l('Bu ücretin geçerli olduğu ilk gün', 'Rate effective date'),
       )}
       {field('weeklyHours', l('Haftalık çalışma saatin', 'Weekly work hours'), true)}
       <Heading>{l('İş ve izin bilgileri', 'Employment and leave')}</Heading>
-      {field('startedOn', l('İşe giriş (YYYY-AA-GG)', 'Employment start (YYYY-MM-DD)'))}
-      {field('birthDate', l('Doğum tarihi (YYYY-AA-GG)', 'Birth date (YYYY-MM-DD)'))}
+      {field('startedOn', l('İşe giriş', 'Employment start'))}
+      {field('birthDate', l('Doğum tarihi', 'Birth date'))}
       {field(
         'remainingDays',
         l('Kalan yıllık izin (gün)', 'Remaining annual leave (days)'),
@@ -646,10 +656,11 @@ function PaySettingsForm({
               'A raise adds a dated rate; a correction updates estimates for the selected record.',
             )}
           </Muted>
-          <Field
-            label={l('Geçerlilik tarihi (YYYY-AA-GG)', 'Effective date (YYYY-MM-DD)')}
+          <NativeDateField
+            label={l('Geçerlilik tarihi', 'Effective date')}
             value={rate.effectiveFrom}
             onChange={(v) => editRate('effectiveFrom', v)}
+            maximum={date}
           />
           <Muted>
             {l('Son kayıt tarihi: ', 'Last recorded date: ')}
@@ -721,10 +732,11 @@ function PaySettingsForm({
               'Enter the first date of employer-confirmed rules. Leave unknown rules unconfirmed.',
             )}
           </Muted>
-          <Field
-            label={l('Geçerlilik tarihi (YYYY-AA-GG)', 'Effective date (YYYY-MM-DD)')}
+          <NativeDateField
+            label={l('Geçerlilik tarihi', 'Effective date')}
             value={policy.effectiveFrom}
             onChange={(effectiveFrom) => setPolicy((old) => ({ ...old, effectiveFrom }))}
+            maximum={date}
           />
           {lastPolicy ? (
             <Muted>
@@ -862,15 +874,26 @@ function EmploymentCorrectionForm({
       ? K
       : never;
   }[keyof EmploymentCorrectionDraft];
-  const field = (key: TextKey, label: string, numeric = false) => (
-    <Field
-      label={label}
-      value={draft[key]}
-      onChange={(value) => set(key, value)}
-      numeric={numeric}
-      maxLength={key === 'reason' ? 300 : undefined}
-    />
-  );
+  const field = (key: TextKey, label: string, numeric = false) =>
+    key === 'startedOn' ||
+    key === 'birthDate' ||
+    key === 'initialEffectiveFrom' ||
+    key === 'balanceDate' ? (
+      <NativeDateField
+        label={label}
+        value={draft[key]}
+        onChange={(value) => set(key, value)}
+        maximum={date}
+      />
+    ) : (
+      <Field
+        label={label}
+        value={draft[key]}
+        onChange={(value) => set(key, value)}
+        numeric={numeric}
+        maxLength={key === 'reason' ? 300 : undefined}
+      />
+    );
   const save = () => {
     if (busy) return;
     try {
@@ -901,8 +924,8 @@ function EmploymentCorrectionForm({
           'Enter employer-confirmed details. Interrupted service is not automatically treated as qualifying.',
         )}
       </Muted>
-      {field('startedOn', l('İşe giriş (YYYY-AA-GG)', 'Employment start (YYYY-MM-DD)'))}
-      {field('birthDate', l('Doğum tarihi (YYYY-AA-GG)', 'Birth date (YYYY-MM-DD)'))}
+      {field('startedOn', l('İşe giriş', 'Employment start'))}
+      {field('birthDate', l('Doğum tarihi', 'Birth date'))}
       {field(
         'initialEffectiveFrom',
         l('İlk bilinen ücretin başlangıcı', 'First known rate effective date'),
@@ -1333,10 +1356,12 @@ function ReadyEarnings({
             {selectedDate ? (
               <Muted>{selectedDate}</Muted>
             ) : (
-              <Field
-                label={l('Tarih (YYYY-AA-GG)', 'Date (YYYY-MM-DD)')}
+              <NativeDateField
+                label={l('Tarih', 'Date')}
                 value={draft.date}
                 onChange={(value) => changeField('date', value)}
+                minimum={firstDay > period.startDate ? firstDay : period.startDate}
+                maximum={lastDay}
               />
             )}
             {draft.type === 'overtime' ? (

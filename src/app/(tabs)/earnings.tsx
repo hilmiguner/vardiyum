@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { Alert, AppState, Pressable, Share, Text, TextInput, View } from 'react-native';
+import { NativeDateField } from '../../components/native-date-field';
 import { SimpleEarningsContent } from '../../components/simple-earnings-panel';
 import { useTranslation } from 'react-i18next';
 
@@ -203,12 +204,11 @@ function ProfileEditor({
           })}
         </Muted>
       ) : (
-        <InputField
+        <NativeDateField
           label={t('earnEffectiveFrom')}
           value={effectiveFrom}
           onChange={setEffectiveFrom}
-          placeholder="2026-11-01"
-          maxLength={10}
+          mode="month_start"
         />
       )}
       <Heading>{t('earnModel')}</Heading>
@@ -536,12 +536,11 @@ function LegacyEarningsScreen({ onBack }: { onBack: () => void }) {
       </Panel>
       <Panel>
         <Heading>{t('earnChooseMonth')}</Heading>
-        <InputField
+        <NativeDateField
           label={t('earnMonth')}
           value={monthInput}
           onChange={setMonthInput}
-          maxLength={7}
-          placeholder="2026-11"
+          mode="month"
         />
         <Action label={t('earnViewMonth')} onPress={chooseMonth} />
         <Muted>{t('earnSafetyWarning')}</Muted>

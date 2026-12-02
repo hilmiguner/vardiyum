@@ -4,6 +4,7 @@ import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Action, Heading, Muted, Page, Panel } from '../components/ui';
+import { NativeDateField } from '../components/native-date-field';
 import { EncryptedBackupPanel } from '../components/encrypted-backup-panel';
 import { PayPeriodSettingsPanel } from '../components/pay-period-settings-panel';
 import {
@@ -185,24 +186,10 @@ export default function SettingsScreen() {
       ) : (
         <>
           <Panel>
-            <Heading>{t('anchorDate')}</Heading>
-            <TextInput
+            <NativeDateField
+              label={t('anchorDate')}
               value={view.anchor}
-              onChangeText={(anchor) => edit((before) => ({ ...before, anchor }))}
-              maxLength={10}
-              autoCapitalize="none"
-              accessibilityLabel={t('anchorDate')}
-              placeholder="2026-11-15"
-              placeholderTextColor={c.muted}
-              style={{
-                color: c.text,
-                fontSize: 17,
-                backgroundColor: c.cardAlt,
-                borderRadius: 12,
-                padding: 14,
-                borderWidth: 1,
-                borderColor: c.border,
-              }}
+              onChange={(anchor) => edit((before) => ({ ...before, anchor }))}
             />
             <Heading>
               {t('cycle')} ({view.days.length})
