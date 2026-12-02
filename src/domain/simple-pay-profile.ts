@@ -21,6 +21,8 @@ export interface SimpleEmployment {
   /** Balance already includes grants and usage through this date. */
   readonly leaveBalanceAsOf: string;
   readonly remainingAnnualLeaveDays: number;
+  /** New setup: recorded balance precedes any same-day entries added in the app. */
+  readonly openingDayEntriesExcluded?: true;
   /** Optional more generous contractual annual entitlement. */
   readonly annualLeaveDaysOverride: number | null;
 }
@@ -59,10 +61,16 @@ export function validateSimpleEmployment(value: SimpleEmployment): SimpleEmploym
   if (birthDate >= startedOn || startedOn > leaveBalanceAsOf)
     throw new Error('INVALID_EMPLOYMENT_DATES');
 
+  if (value.openingDayEntriesExcluded !== undefined && value.openingDayEntriesExcluded !== true)
+    throw new Error('INVALID_OPENING_LEAVE_BASIS');
+
   return {
     birthDate,
     startedOn,
     leaveBalanceAsOf,
+    ...(value.openingDayEntriesExcluded === true
+      ? { openingDayEntriesExcluded: true as const }
+      : {}),
     remainingAnnualLeaveDays: integer(
       value.remainingAnnualLeaveDays,
       0,

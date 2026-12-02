@@ -46,13 +46,20 @@ export function parseSimpleHours(value: string): number {
   return numerator / 100;
 }
 
-export function buildSimpleSetup(draft: SimpleSetupDraft, today: string): SimpleSetup {
+export function buildSimpleSetup(
+  draft: SimpleSetupDraft,
+  today: string,
+  newOpeningBalance = false,
+): SimpleSetup {
   calendarOrdinal(today);
+  if (newOpeningBalance && draft.leaveBalanceAsOf.trim() !== today)
+    throw new Error('INVALID_OPENING_LEAVE_BASIS');
   const profile = validateSimplePayProfile({
     employment: {
       birthDate: draft.birthDate.trim(),
       startedOn: draft.startedOn.trim(),
       leaveBalanceAsOf: draft.leaveBalanceAsOf.trim(),
+      ...(newOpeningBalance ? { openingDayEntriesExcluded: true as const } : {}),
       remainingAnnualLeaveDays: whole(draft.remainingDays),
       annualLeaveDaysOverride: draft.annualOverride.trim() ? whole(draft.annualOverride) : null,
     },

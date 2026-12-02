@@ -23,6 +23,7 @@ import {
   buildRateCorrection,
   employmentCorrectionDraft,
 } from '../src/domain/simple-correction-view.ts';
+import { displayedAnnualLeaveBalance } from '../src/domain/simple-leave.ts';
 import { confirmSimplePeriodBase } from '../src/domain/simple-period-base.ts';
 import { customPayPeriodBounds } from '../src/domain/pay-period.ts';
 import {
@@ -1200,4 +1201,44 @@ test('large multi-year mixed journal replays with exact entries and still reject
     }),
   };
   assert.throws(() => decodeSimpleEarningsJournal(invalid), /SIMPLE_LEAVE_OVERTIME_CONFLICT/);
+});
+
+test('new same-day opening leave semantics survive journal replay, edit and removal', async (t) => {
+  const db = fixture(t);
+  const employment = {
+    ...setup.setup.profile.employment,
+    leaveBalanceAsOf: '2026-07-01',
+    openingDayEntriesExcluded: true,
+  };
+  const initial = await appendSimpleEarningsChange(store(db), 0, {
+    ...setup,
+    setup: {
+      ...setup.setup,
+      profile: { ...setup.setup.profile, employment },
+      qualifyingLeaveServiceConfirmed: false,
+    },
+  });
+  const display = (value) =>
+    displayedAnnualLeaveBalance(
+      value.inputs.profile.employment,
+      value.inputs.leave,
+      '2026-07-01',
+      value.qualifyingLeaveServiceConfirmed,
+    );
+  assert.deepEqual(display(initial), { days: 10, basis: 'recorded' });
+  const entry = { id: 'same_day', date: '2026-07-01', kind: 'annual', unpaidMinutes: null };
+  const saved = await appendSimpleEarningsChange(store(db), 1, { kind: 'put_leave', entry });
+  assert.deepEqual(display(saved), { days: 9, basis: 'recorded' });
+  assert.deepEqual(await readSimpleEarnings(store(db)), saved);
+  const edited = await appendSimpleEarningsChange(store(db), 2, {
+    kind: 'put_leave',
+    entry: { ...entry, kind: 'paid_other' },
+  });
+  assert.deepEqual(display(edited), { days: 10, basis: 'recorded' });
+  const removed = await appendSimpleEarningsChange(store(db), 3, {
+    kind: 'remove_leave',
+    id: entry.id,
+  });
+  assert.deepEqual(display(removed), { days: 10, basis: 'recorded' });
+  assert.deepEqual(await readSimpleEarnings(store(db)), removed);
 });

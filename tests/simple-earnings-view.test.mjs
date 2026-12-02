@@ -8,6 +8,7 @@ import {
 import {
   fullDayEntryDuration,
   previewSimpleEntryImpact,
+  previewAnnualLeaveImpact,
 } from '../src/domain/simple-entry-view.ts';
 import { DEFAULT_TEMPLATES } from '../src/domain/shift-engine.ts';
 
@@ -322,4 +323,32 @@ test('monthly fixed base stays unchanged when the current schedule supplies an e
   assert.equal(past.plannedHours, null);
   assert.equal(past.report.earnings.total.netMinorUnits, 4500000);
   assert.equal(past.report.earnings.basis, 'full_period_known_rates_not_payroll');
+});
+
+test('new setup on today enables independent annual leave preview even without service confirmation', () => {
+  const today = '2026-07-25';
+  const result = buildSimpleSetup(
+    { ...draft, leaveBalanceAsOf: today, serviceConfirmed: false },
+    today,
+    true,
+  );
+  assert.equal(result.profile.employment.openingDayEntriesExcluded, true);
+  assert.equal(setup.profile.employment.openingDayEntriesExcluded, undefined);
+  assert.throws(() => buildSimpleSetup(draft, today, true));
+  const initial = {
+    ...stored,
+    inputs: { ...stored.inputs, profile: result.profile },
+    qualifyingLeaveServiceConfirmed: false,
+  };
+  const viewPeriod = {
+    periodKey: '2026-07',
+    startDay: 1,
+  };
+  // Canonical period bounds are resolved by the shared entry builder.
+  const entry = { type: 'leave', date: today, kind: 'annual', hours: '', minutes: '' };
+  assert.deepEqual(previewAnnualLeaveImpact(initial, viewPeriod, today, entry), {
+    days: 9,
+    basis: 'recorded',
+  });
+  assert.deepEqual(initial.inputs.leave, []);
 });

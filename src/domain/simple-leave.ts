@@ -119,6 +119,13 @@ export function annualEntitlementDays(
   return Math.max(standard, age <= 18 || age >= 50 ? 20 : 0, override ?? 0);
 }
 
+function afterOpeningBalance(employment: SimpleEmployment, date: string): boolean {
+  return (
+    date > employment.leaveBalanceAsOf ||
+    (employment.openingDayEntriesExcluded === true && date === employment.leaveBalanceAsOf)
+  );
+}
+
 /**
  * Recompute from a confirmed inclusive opening snapshot. No grant writes,
  * no double accrual on reopen. Only confirmed uninterrupted qualifying
@@ -142,7 +149,7 @@ export function estimateAnnualLeaveBalance(
     rows.some(
       (row) =>
         row.kind === 'unpaid' &&
-        row.date > checked.leaveBalanceAsOf &&
+        afterOpeningBalance(checked, row.date) &&
         row.date <= asOf &&
         (serviceReconciledThrough === undefined || row.date > serviceReconciledThrough),
     )
@@ -169,7 +176,7 @@ export function estimateAnnualLeaveBalance(
     ...rows
       .filter(
         (row) =>
-          row.kind === 'annual' && row.date > checked.leaveBalanceAsOf && row.date <= asOf,
+          row.kind === 'annual' && afterOpeningBalance(checked, row.date) && row.date <= asOf,
       )
       .map((row) => ({ date: row.date, delta: -1 })),
   ].sort((a, b) => a.date.localeCompare(b.date) || b.delta - a.delta);
@@ -189,6 +196,49 @@ export function estimateAnnualLeaveBalance(
     remainingDays,
     grants,
   };
+}
+
+/**
+ * Track only the user's opening balance and later logged annual leave.
+ * No unknown statutory accrual or service history is inferred.
+ * Restricted to new opening snapshots, never a corrected legacy balance.
+ */
+export function recordedAnnualLeaveBalance(
+  employment: SimpleEmployment,
+  entries: readonly SimpleLeaveEntry[],
+  asOf: string,
+): number | null {
+  const checked = validateSimpleEmployment(employment);
+  checkDate(asOf);
+  const rows = validateEntries(checked, entries);
+  if (!checked.openingDayEntriesExcluded || asOf < checked.leaveBalanceAsOf) return null;
+  const used = rows.filter(
+    (row) =>
+      row.kind === 'annual' && afterOpeningBalance(checked, row.date) && row.date <= asOf,
+  ).length;
+  const remaining = checked.remainingAnnualLeaveDays - used;
+  return remaining >= 0 ? remaining : null;
+}
+
+export function displayedAnnualLeaveBalance(
+  employment: SimpleEmployment,
+  entries: readonly SimpleLeaveEntry[],
+  asOf: string,
+  confirmed: boolean,
+  reconciledThrough?: string,
+): { days: number; basis: 'estimated' | 'recorded' } | null {
+  const result = estimateAnnualLeaveBalance(
+    employment,
+    entries,
+    asOf,
+    confirmed,
+    reconciledThrough,
+  );
+  if (result.status === 'estimated') return { days: result.remainingDays, basis: 'estimated' };
+  if (result.reason !== 'service_history') return null;
+  const recorded = recordedAnnualLeaveBalance(employment, entries, asOf);
+  if (recorded !== null) return { days: recorded, basis: 'recorded' };
+  return null;
 }
 
 function checkedMoney(value: bigint): number {

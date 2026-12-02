@@ -14,7 +14,11 @@ import {
   type SimpleOvertimeEntry,
   type SimpleOvertimeKind,
 } from './simple-overtime.ts';
-import type { SimpleLeaveEntry, SimpleLeaveKind } from './simple-leave.ts';
+import {
+  displayedAnnualLeaveBalance,
+  type SimpleLeaveEntry,
+  type SimpleLeaveKind,
+} from './simple-leave.ts';
 
 export type SimpleEntryRow =
   { type: 'overtime'; entry: SimpleOvertimeEntry } | { type: 'leave'; entry: SimpleLeaveEntry };
@@ -202,4 +206,37 @@ export function previewSimpleEntryImpact(
     netDeltaMinorUnits: after.total.netMinorUnits - before.total.netMinorUnits,
     netTotalMinorUnits: after.total.netMinorUnits,
   };
+}
+
+/** A leave-day preview is independent of whether a wage estimate is available. */
+export function previewAnnualLeaveImpact(
+  stored: SimpleStoredEarnings,
+  period: CustomPayPeriod,
+  today: string,
+  draft: SimpleEntryDraft,
+  editingId?: string,
+): { days: number; basis: 'estimated' | 'recorded' } | null {
+  if (draft.type !== 'leave') return null;
+  const change = buildSimpleEntryChange(stored, period, today, draft, editingId);
+  if (change.kind !== 'put_leave') return null;
+  const employment = stored.inputs.profile.employment;
+  const before = stored.inputs.leave.find((row) => row.id === editingId);
+  if (change.entry.kind !== 'annual' && before?.kind !== 'annual') return null;
+  // A historical edit inside an inclusive opening snapshot requires review.
+  if (
+    [before, change.entry].some(
+      (row) =>
+        row?.kind === 'annual' &&
+        (row.date < employment.leaveBalanceAsOf ||
+          (row.date === employment.leaveBalanceAsOf && !employment.openingDayEntriesExcluded)),
+    )
+  )
+    return null;
+  return displayedAnnualLeaveBalance(
+    employment,
+    [...stored.inputs.leave.filter((row) => row.id !== change.entry.id), change.entry],
+    today,
+    stored.qualifyingLeaveServiceConfirmed,
+    stored.inputs.serviceReconciledThrough,
+  );
 }

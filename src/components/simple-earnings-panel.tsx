@@ -32,11 +32,13 @@ import {
   buildSimpleEntryChange,
   fullDayEntryDuration,
   previewSimpleEntryImpact,
+  previewAnnualLeaveImpact,
   simpleEntryDraft,
   simplePeriodEntries,
   type SimpleEntryDraft,
   type SimpleEntryRow,
 } from '../domain/simple-entry-view';
+import { displayedAnnualLeaveBalance } from '../domain/simple-leave';
 import type { SimpleEarningsChange } from '../domain/simple-earnings-store';
 import type { ShiftTemplate } from '../domain/shift-engine';
 import { usePalette } from '../theme/colors';
@@ -173,7 +175,7 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
   const save = () => {
     if (lock.current) return;
     try {
-      const setup = buildSimpleSetup({ ...draft, leaveBalanceAsOf: date }, date);
+      const setup = buildSimpleSetup({ ...draft, leaveBalanceAsOf: date }, date, true);
       Alert.alert(
         l('Ücret bilgilerini kaydet', 'Save pay details'),
         l(
@@ -272,7 +274,7 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
       {field('birthDate', l('Doğum tarihi', 'Birth date'))}
       {field(
         'remainingDays',
-        l('Kalan yıllık izin (gün)', 'Remaining annual leave (days)'),
+        l('Bugünkü kalan yıllık izin (gün)', 'Remaining annual leave today (days)'),
         true,
       )}
       <Action
@@ -342,15 +344,29 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
 function Summary({
   view,
   compact = false,
+  showLeave = false,
 }: {
   view: Extract<SimpleEarningsView, { status: 'ready' }>;
   compact?: boolean;
+  showLeave?: boolean;
 }) {
   const { l, locale } = useCopy();
   const c = usePalette();
   const { earnings, annualLeave, severance } = view.report;
   const opening = view.stored.inputs.profile.employment;
-  const knownOpeningBalance = view.report.asOf === opening.leaveBalanceAsOf;
+  const leaveDisplay = displayedAnnualLeaveBalance(
+    opening,
+    view.stored.inputs.leave,
+    view.report.asOf,
+    view.stored.qualifyingLeaveServiceConfirmed,
+    view.stored.inputs.serviceReconciledThrough,
+  );
+  const knownOpeningBalance =
+    !opening.openingDayEntriesExcluded &&
+    view.report.asOf === opening.leaveBalanceAsOf &&
+    view.stored.inputs.serviceReconciledThrough === undefined &&
+    annualLeave.status === 'blocked' &&
+    annualLeave.reason === 'service_history';
   const rows = simplePeriodEntries(view.stored, view.period);
   const overtimeMinutes = rows.reduce(
     (total, row) => total + (row.type === 'overtime' ? row.entry.minutes : 0),
@@ -497,26 +513,34 @@ function Summary({
                 )}
         </Muted>
       </Panel>
+      {!compact || showLeave ? (
+        <Panel>
+          <Heading>{l('Kalan yıllık izin', 'Remaining annual leave')}</Heading>
+          <Text style={{ color: c.text, fontSize: 24, fontWeight: '700' }}>
+            {leaveDisplay
+              ? leaveDisplay.days + l(' gün', ' days')
+              : knownOpeningBalance
+                ? opening.remainingAnnualLeaveDays + l(' gün', ' days')
+                : '—'}
+          </Text>
+          {leaveDisplay?.basis === 'recorded' ? (
+            <Muted>
+              {l(
+                'Kayıtlı bakiye; yeni hak edişler dahil değil.',
+                'Recorded balance; new accruals not included.',
+              )}
+            </Muted>
+          ) : annualLeave.status === 'blocked' ? (
+            <Muted>
+              {knownOpeningBalance
+                ? l('Girdiğin izin bakiyesi.', 'Your recorded leave balance.')
+                : reason(annualLeave.reason)}
+            </Muted>
+          ) : null}
+        </Panel>
+      ) : null}
       {!compact ? (
         <>
-          <Panel>
-            <Heading>{l('Kalan yıllık izin', 'Remaining annual leave')}</Heading>
-            <Text style={{ color: c.text, fontSize: 24, fontWeight: '700' }}>
-              {annualLeave.status === 'estimated'
-                ? annualLeave.remainingDays + l(' gün', ' days')
-                : knownOpeningBalance
-                  ? opening.remainingAnnualLeaveDays + l(' gün', ' days')
-                  : '—'}
-            </Text>
-            {annualLeave.status === 'blocked' ? (
-              <Muted>
-                {knownOpeningBalance
-                  ? l('Girdiğin izin bakiyesi.', 'Your recorded leave balance.')
-                  : reason(annualLeave.reason)}
-              </Muted>
-            ) : null}
-            <Muted>{view.report.asOf}</Muted>
-          </Panel>
           <Panel>
             <Heading>{l('Tahmini brüt kıdem tazminatı', 'Estimated gross severance')}</Heading>
             <Text style={{ color: c.text, fontSize: 24, fontWeight: '700' }}>
@@ -1226,6 +1250,7 @@ function ReadyEarnings({
     setEditor((old) => (old ? { ...old, draft: { ...old.draft, [field]: value } } : null));
   const draft = editor?.draft;
   let impact: ReturnType<typeof previewSimpleEntryImpact> = null;
+  let leaveImpact: ReturnType<typeof previewAnnualLeaveImpact> = null;
   if (draft) {
     try {
       impact = previewSimpleEntryImpact(
@@ -1238,6 +1263,13 @@ function ReadyEarnings({
       );
     } catch {
       // Incomplete or invalid input must never display a guessed amount.
+    }
+  }
+  if (draft?.type === 'leave') {
+    try {
+      leaveImpact = previewAnnualLeaveImpact(stored, period, date, draft, editor?.id);
+    } catch {
+      // An invalid draft has no leave balance preview.
     }
   }
   const money = (minor: number) => formatMoneyMinor(minor, 'TRY', locale);
@@ -1337,7 +1369,7 @@ function ReadyEarnings({
           </Panel>
         </>
       ) : (
-        <Summary view={view} compact />
+        <Summary view={view} compact showLeave />
       )}
       <Panel>
         <Heading>{l('Mesai ve izin', 'Overtime and leave')}</Heading>
@@ -1436,6 +1468,17 @@ function ReadyEarnings({
                   {l('Yeni tahmini net maaş', 'New estimated net pay')}:{' '}
                   {money(impact.netTotalMinorUnits)}
                 </Muted>
+              </View>
+            ) : null}
+            {leaveImpact ? (
+              <View style={{ gap: 4 }}>
+                <Muted>{l('Kayıttan sonra kalan izin', 'Leave remaining after saving')}</Muted>
+                <Text style={{ color: c.text, fontSize: 20, fontWeight: '700' }}>
+                  {leaveImpact.days + l(' gün', ' days')}
+                </Text>
+                {leaveImpact.basis === 'recorded' ? (
+                  <Muted>{l('Yeni hak edişler dahil değil.', 'New accruals not included.')}</Muted>
+                ) : null}
               </View>
             ) : null}
             <Action label={l('Kaydet', 'Save')} disabled={busy} onPress={save} />

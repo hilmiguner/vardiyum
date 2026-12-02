@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import {
   annualEntitlementDays,
+  displayedAnnualLeaveBalance,
   estimateAnnualLeaveBalance,
   estimateSimpleLeaveDeduction,
 } from '../src/domain/simple-leave.ts';
@@ -191,5 +192,38 @@ test('invalid dates, duplicate days or ids and contradictory paid minutes are re
   assert.throws(
     () => deduction([leave('a', '2026-06-01', 'annual', 60)]),
     /PAID_LEAVE_CANNOT_DEDUCT/,
+  );
+});
+
+test('new opening balance counts newly entered same-day leave but not the already included grant', () => {
+  const source = { ...employment, openingDayEntriesExcluded: true };
+  const rows = [leave('same', source.leaveBalanceAsOf)];
+  const result = balance(rows, source.leaveBalanceAsOf, source);
+  assert.equal(result.remainingDays, 9);
+  assert.equal(result.accruedDays, 0);
+  assert.equal(balance(rows, source.leaveBalanceAsOf).remainingDays, 10);
+});
+
+test('unconfirmed service can track recorded balance without inventing accruals', () => {
+  const source = { ...employment, openingDayEntriesExcluded: true };
+  const rows = [
+    leave('old', '2025-06-14'),
+    leave('same', '2025-06-15'),
+    leave('next', '2025-06-16'),
+    leave('future', '2027-01-01'),
+  ];
+  assert.deepEqual(displayedAnnualLeaveBalance(source, rows, '2026-06-15', false), {
+    days: 8,
+    basis: 'recorded',
+  });
+  assert.equal(displayedAnnualLeaveBalance(employment, rows, '2026-06-15', false), null);
+  assert.equal(
+    displayedAnnualLeaveBalance(
+      { ...source, remainingAnnualLeaveDays: 1 },
+      rows,
+      '2026-06-15',
+      false,
+    ),
+    null,
   );
 });
