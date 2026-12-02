@@ -1,5 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { PropsWithChildren } from 'react';
+import { AppState as NativeAppState } from 'react-native';
+import { useCalendars } from 'expo-localization';
+import { readDeviceTimeZone } from '../services/device-time-zone';
 
 import {
   DEFAULT_TEMPLATES,
@@ -42,11 +45,20 @@ function emptySchedule(): ShiftSchedule {
     pattern: null,
     templates: [...DEFAULT_TEMPLATES],
     overrides: {},
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+    timeZone: readDeviceTimeZone() ?? 'UTC',
   };
 }
 
+async function loadScheduleFollowingDevice(): Promise<ShiftSchedule> {
+  const stored = await loadSchedule();
+  const zone = readDeviceTimeZone();
+  if (!zone || zone === stored.timeZone) return stored;
+  if (stored.pattern) await changeScheduleTimeZone(zone);
+  return { ...stored, timeZone: zone };
+}
+
 export function AppStateProvider({ children }: PropsWithChildren) {
+  const [calendar] = useCalendars();
   const [schedule, setSchedule] = useState<ShiftSchedule>(emptySchedule);
   const [boundaryChoices, setBoundaryChoices] = useState<Record<string, StoredBoundaryChoice>>(
     {},
@@ -61,7 +73,7 @@ export function AppStateProvider({ children }: PropsWithChildren) {
     setError(null);
     try {
       const [nextSchedule, choices] = await Promise.all([
-        loadSchedule(),
+        loadScheduleFollowingDevice(),
         loadBoundaryChoices(),
       ]);
       setSchedule(nextSchedule);
@@ -75,7 +87,7 @@ export function AppStateProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     let active = true;
-    void Promise.all([loadSchedule(), loadBoundaryChoices()])
+    void Promise.all([loadScheduleFollowingDevice(), loadBoundaryChoices()])
       .then(([result, choices]) => {
         if (active) {
           setSchedule(result);
@@ -92,6 +104,21 @@ export function AppStateProvider({ children }: PropsWithChildren) {
       active = false;
     };
   }, []);
+
+  // Re-read native settings on foreground and when the locale hook changes.
+  // Only the civil schedule/reminders follow the device; historical UTC work is unchanged.
+  useEffect(() => {
+    const sync = () => {
+      if (loading || error) return;
+      const zone = readDeviceTimeZone();
+      if (zone && zone !== schedule.timeZone) void reload();
+    };
+    sync();
+    const subscription = NativeAppState.addEventListener('change', (state) => {
+      if (state === 'active') sync();
+    });
+    return () => subscription.remove();
+  }, [calendar.timeZone, schedule.timeZone, loading, error, reload]);
 
   const saveConfig = useCallback(
     async (

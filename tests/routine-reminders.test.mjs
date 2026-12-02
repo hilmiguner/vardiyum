@@ -4,7 +4,6 @@ import test from 'node:test';
 import {
   completionKey,
   MAX_PENDING_ROUTINE_REMINDERS,
-  MAX_REMINDERS_PER_DAY,
   REMINDER_OWNER,
   planRoutineReminders,
   reconcileReminderRequests,
@@ -164,7 +163,7 @@ test('an already-past reminder is not immediately fired on app reopening', () =>
   );
 });
 
-test('bounded horizon, per-day limit, global pending cap and deterministic ordering', () => {
+test('bounded horizon, no artificial daily cap, global pending cap and deterministic ordering', () => {
   const many = Array.from({ length: 10 }, (_, index) =>
     rule('r' + index, {
       reminderClock: String(7 + index).padStart(2, '0') + ':00',
@@ -176,7 +175,8 @@ test('bounded horizon, per-day limit, global pending cap and deterministic order
   for (const entry of result.items) {
     grouped.set(entry.localDate, (grouped.get(entry.localDate) ?? 0) + 1);
   }
-  assert.ok([...grouped.values()].every((n) => n <= MAX_REMINDERS_PER_DAY));
+  assert.equal(grouped.get('2026-11-15'), 9);
+  assert.equal(grouped.get('2026-11-16'), 10);
   assert.ok(result.skippedOverLimit > 0);
   assert.deepEqual(
     result.items.map((x) => x.whenUtc),

@@ -14,6 +14,7 @@ import {
   prepareReminderChannel,
 } from '../services/routine-notifications';
 import { useAppState } from '../state/app-state';
+import { readDeviceTimeZone } from '../services/device-time-zone';
 
 /**
  * Serialize reconciliations: an older update must never win the race and
@@ -27,6 +28,9 @@ export function syncLocalRoutineReminders(
 ): Promise<void> {
   const job = async () => {
     try {
+      const zone = readDeviceTimeZone();
+      // Provider persists and publishes the new zone before replanning.
+      if (zone && zone !== schedule.timeZone) return;
       const optedIn = await getReminderOptIn();
       const allowed = optedIn && (await hasNotificationPermission());
       if (!allowed) {

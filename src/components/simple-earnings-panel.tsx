@@ -1021,7 +1021,9 @@ function ReadyEarnings({
   const lock = useRef(false);
   const { stored, period } = view;
   const periodRows = simplePeriodEntries(stored, period);
-  const rows = selectedDate ? periodRows.filter((row) => row.entry.date === selectedDate) : periodRows;
+  const rows = selectedDate
+    ? periodRows.filter((row) => row.entry.date === selectedDate)
+    : periodRows;
   const fullDay = selectedTemplate ? fullDayEntryDuration(selectedTemplate) : null;
   const current = payPeriodForDate(date, period.startDay);
   const firstDay = stored.inputs.profile.employment.startedOn;
@@ -1233,69 +1235,69 @@ function ReadyEarnings({
     <>
       {!selectedDate ? (
         <>
-      <Panel>
-        <Heading>{l('Maaş dönemi', 'Pay period')}</Heading>
-        <Muted>
-          {period.startDate} – {period.endDateInclusive}
-        </Muted>
-        <Action
-          label={l('Önceki dönem', 'Previous period')}
-          disabled={!previous || !!editor || busy}
-          onPress={() => {
-            if (previous) onPeriod(previous);
-          }}
-        />
-        <Action
-          label={l('Sonraki dönem', 'Next period')}
-          disabled={!next || !!editor || busy}
-          onPress={() => {
-            if (next) onPeriod(next === current ? undefined : next);
-          }}
-        />
-        {period.periodKey !== current ? (
-          <Action
-            label={l('Bu döneme dön', 'Current period')}
-            disabled={!!editor || busy}
-            onPress={() => onPeriod(undefined)}
-          />
-        ) : (
-          <Muted>{l('Güncel maaş dönemi', 'Current pay period')}</Muted>
-        )}
-      </Panel>
-      <Summary view={view} />
-      <Panel>
-        <Heading>{l('Ücret bilgileri', 'Pay details')}</Heading>
-        <Action
-          label={l('Yeni ücret / zam kaydı', 'New pay / raise')}
-          disabled={!!editor || busy}
-          onPress={() => setSettings('rate')}
-        />
-        <Action
-          label={l('Ödeme kurallarını güncelle', 'Update payment rules')}
-          disabled={!!editor || busy}
-          onPress={() => setSettings('policy')}
-        />
-        <Action
-          label={l('Yanlış ücret kaydını düzelt', 'Correct a rate')}
-          disabled={!!editor || busy}
-          onPress={() => setSettings('correct_rate')}
-        />
-        <Action
-          label={l(
-            'İş, izin ve kıdem bilgilerini düzelt',
-            'Correct employment, leave and severance',
-          )}
-          disabled={!!editor || busy}
-          onPress={() => setSettings('employment')}
-        />
-        {canConfirmBase ? (
-          <Action
-            label={l('Dönem temel ücretini teyit et', 'Confirm period base pay')}
-            disabled={!!editor || busy}
-            onPress={() => setSettings('base')}
-          />
-        ) : null}
-      </Panel>
+          <Panel>
+            <Heading>{l('Maaş dönemi', 'Pay period')}</Heading>
+            <Muted>
+              {period.startDate} – {period.endDateInclusive}
+            </Muted>
+            <Action
+              label={l('Önceki dönem', 'Previous period')}
+              disabled={!previous || !!editor || busy}
+              onPress={() => {
+                if (previous) onPeriod(previous);
+              }}
+            />
+            <Action
+              label={l('Sonraki dönem', 'Next period')}
+              disabled={!next || !!editor || busy}
+              onPress={() => {
+                if (next) onPeriod(next === current ? undefined : next);
+              }}
+            />
+            {period.periodKey !== current ? (
+              <Action
+                label={l('Bu döneme dön', 'Current period')}
+                disabled={!!editor || busy}
+                onPress={() => onPeriod(undefined)}
+              />
+            ) : (
+              <Muted>{l('Güncel maaş dönemi', 'Current pay period')}</Muted>
+            )}
+          </Panel>
+          <Summary view={view} />
+          <Panel>
+            <Heading>{l('Ücret bilgileri', 'Pay details')}</Heading>
+            <Action
+              label={l('Yeni ücret / zam kaydı', 'New pay / raise')}
+              disabled={!!editor || busy}
+              onPress={() => setSettings('rate')}
+            />
+            <Action
+              label={l('Ödeme kurallarını güncelle', 'Update payment rules')}
+              disabled={!!editor || busy}
+              onPress={() => setSettings('policy')}
+            />
+            <Action
+              label={l('Yanlış ücret kaydını düzelt', 'Correct a rate')}
+              disabled={!!editor || busy}
+              onPress={() => setSettings('correct_rate')}
+            />
+            <Action
+              label={l(
+                'İş, izin ve kıdem bilgilerini düzelt',
+                'Correct employment, leave and severance',
+              )}
+              disabled={!!editor || busy}
+              onPress={() => setSettings('employment')}
+            />
+            {canConfirmBase ? (
+              <Action
+                label={l('Dönem temel ücretini teyit et', 'Confirm period base pay')}
+                disabled={!!editor || busy}
+                onPress={() => setSettings('base')}
+              />
+            ) : null}
+          </Panel>
         </>
       ) : (
         <Summary view={view} compact />
@@ -1355,23 +1357,13 @@ function ReadyEarnings({
                     onPress={() => setEditor({ ...editor, draft: { ...draft, kind } })}
                   />
                 ))}
-                <Muted>
-                  {l(
-                    'Bir izin günü seç.',
-                    'Choose one day of leave.',
-                  )}
-                </Muted>
+                <Muted>{l('Bir izin günü seç.', 'Choose one day of leave.')}</Muted>
               </>
             )}
             {draft.type === 'overtime' || draft.kind === 'unpaid' ? (
               <>
                 {draft.kind === 'unpaid' ? (
-                  <Muted>
-                    {l(
-                      'Kesilecek çalışma süresi.',
-                      'Working time to deduct.',
-                    )}
-                  </Muted>
+                  <Muted>{l('Kesilecek çalışma süresi.', 'Working time to deduct.')}</Muted>
                 ) : null}
                 {fullDay ? (
                   <Action
@@ -1401,7 +1393,9 @@ function ReadyEarnings({
                   {impact.netDeltaMinorUnits >= 0 ? '+' : '−'}
                   {money(Math.abs(impact.netDeltaMinorUnits))}
                 </Text>
-                <Muted>{l('Yeni tahmini net maaş', 'New estimated net pay')}: {money(impact.netTotalMinorUnits)}</Muted>
+                <Muted>
+                  {l('Yeni tahmini net maaş', 'New estimated net pay')}: {money(impact.netTotalMinorUnits)}
+                </Muted>
               </View>
             ) : null}
             <Action label={l('Kaydet', 'Save')} disabled={busy} onPress={save} />
@@ -1414,14 +1408,11 @@ function ReadyEarnings({
         ) : null}
       </Panel>
       <Panel>
-        <Heading>{selectedDate ? l('Günün kayıtları', 'Day entries') : l('Dönem kayıtları', 'Period entries')}</Heading>
+        <Heading>
+          {selectedDate ? l('Günün kayıtları', 'Day entries') : l('Dönem kayıtları', 'Period entries')}
+        </Heading>
         {rows.length === 0 ? (
-          <Muted>
-            {l(
-              'Henüz mesai veya izin kaydı yok.',
-              'No overtime or leave entries yet.',
-            )}
-          </Muted>
+          <Muted>{l('Henüz mesai veya izin kaydı yok.', 'No overtime or leave entries yet.')}</Muted>
         ) : null}
         {rows.map((row) => (
           <View

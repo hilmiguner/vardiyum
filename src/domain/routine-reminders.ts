@@ -10,7 +10,6 @@ import { resolveLocalBoundary } from './zoned-shift-time.ts';
 /** Do not exhaust iOS' finite pending notification slots; bound work per sync. */
 export const REMINDER_HORIZON_DAYS = 14;
 export const MAX_PENDING_ROUTINE_REMINDERS = 48;
-export const MAX_REMINDERS_PER_DAY = 6;
 export const REMINDER_OWNER = 'vardiyum-routine-v1';
 export const REMINDER_CLOCK = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -117,19 +116,13 @@ export function planRoutineReminders(
     (a, b) => a.whenUtc.localeCompare(b.whenUtc) || a.routineId.localeCompare(b.routineId),
   );
   const seen = new Set<string>();
-  const dayCounts = new Map<string, number>();
   for (const candidate of all) {
     if (seen.has(candidate.key)) continue;
     seen.add(candidate.key);
-    const count = dayCounts.get(candidate.localDate) ?? 0;
-    if (
-      count >= MAX_REMINDERS_PER_DAY ||
-      result.items.length >= MAX_PENDING_ROUTINE_REMINDERS
-    ) {
+    if (result.items.length >= MAX_PENDING_ROUTINE_REMINDERS) {
       result.skippedOverLimit++;
       continue;
     }
-    dayCounts.set(candidate.localDate, count + 1);
     result.items.push(candidate);
   }
   return result;

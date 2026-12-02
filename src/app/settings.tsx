@@ -4,7 +4,6 @@ import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Action, Heading, Muted, Page, Panel } from '../components/ui';
-import { TimeZoneSettings } from '../components/time-zone-settings';
 import { EncryptedBackupPanel } from '../components/encrypted-backup-panel';
 import { PayPeriodSettingsPanel } from '../components/pay-period-settings-panel';
 import {
@@ -205,7 +204,6 @@ export default function SettingsScreen() {
                 borderColor: c.border,
               }}
             />
-            <Muted>{t('scheduleZone', { zone: schedule.timeZone })}</Muted>
             <Heading>
               {t('cycle')} ({view.days.length})
             </Heading>
@@ -363,7 +361,6 @@ export default function SettingsScreen() {
             <Muted>{t('overnightHint')}</Muted>
           </Panel>
           <Action label={t('save')} onPress={() => void save()} disabled={saving} />
-          <TimeZoneSettings />
         </>
       )}
       <PayPeriodSettingsPanel timeZone={schedule.timeZone} />
