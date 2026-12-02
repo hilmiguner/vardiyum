@@ -33,7 +33,11 @@ export async function saveSimpleEarningsChange(revision: number, change: SimpleE
   return appendSimpleEarningsChange(await store(), revision, change);
 }
 
-export function loadSimpleEarningsView(date: string, selectedPeriodKey?: string) {
+export function loadSimpleEarningsView(
+  date: string,
+  selectedPeriodKey?: string,
+  selectedDate?: string,
+) {
   return loadSimpleEarningsViewFromSources(
     date,
     {
@@ -41,5 +45,6 @@ export function loadSimpleEarningsView(date: string, selectedPeriodKey?: string)
       readJournal: loadSimpleEarnings,
     },
     selectedPeriodKey,
+    selectedDate,
   );
 }

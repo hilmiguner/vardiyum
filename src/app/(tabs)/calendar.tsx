@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Action, Heading, Muted, Page, Panel } from '../../components/ui';
 import { ScheduledDuration } from '../../components/scheduled-duration';
 import { RoutineDayChecklist } from '../../components/routine-day-checklist';
+import { SimpleCalendarEarningsPanel } from '../../components/simple-earnings-panel';
 import { BoundaryChoiceEditor } from '../../components/boundary-choice-editor';
 import { ActualWorkEditor } from '../../components/actual-work-editor';
 import { calendarEditorSourceKey } from '../../domain/calendar-editor-source';
@@ -267,6 +268,12 @@ export default function CalendarScreen() {
               />
             ) : null}
           </Panel>
+          <SimpleCalendarEarningsPanel
+            key={selectedDate}
+            today={today}
+            selectedDate={selectedDate}
+            template={chosen?.template ?? null}
+          />
           <RoutineDayChecklist key={selectedDate} date={selectedDate} showHistory />
           {chosen && (
             <>

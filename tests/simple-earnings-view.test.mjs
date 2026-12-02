@@ -5,6 +5,8 @@ import {
   parseSimpleHours,
   loadSimpleEarningsViewFromSources,
 } from '../src/domain/simple-earnings-view.ts';
+import { fullDayEntryDuration, previewSimpleEntryImpact } from '../src/domain/simple-entry-view.ts';
+import { DEFAULT_TEMPLATES } from '../src/domain/shift-engine.ts';
 
 const draft = {
   birthDate: '1980-01-01',
@@ -135,4 +137,54 @@ test('missing severance benefits never removes a valid monthly wage', async () =
   const view = await loadSimpleEarningsViewFromSources('2026-07-25', source(1, value));
   assert.equal(view.report.earnings.status, 'estimated');
   assert.equal(view.report.severance.reason, 'benefits');
+});
+
+test('calendar date selects its own custom pay period, while leave and severance stay as-of today', async () => {
+  const view = await loadSimpleEarningsViewFromSources(
+    '2026-07-25',
+    source(26),
+    undefined,
+    '2026-07-26',
+  );
+  assert.equal(view.period.periodKey, '2026-07');
+  assert.equal(view.report.asOf, '2026-07-25');
+});
+
+test('full-day shortcut deducts shift break and never infers rest-day overtime duration', () => {
+  const morning = DEFAULT_TEMPLATES.find((row) => row.id === 'morning');
+  const night = DEFAULT_TEMPLATES.find((row) => row.id === 'night');
+  const rest = DEFAULT_TEMPLATES.find((row) => row.id === 'off');
+  assert.deepEqual(fullDayEntryDuration({ ...morning, breakMinutes: 30 }), {
+    hours: '7',
+    minutes: '30',
+  });
+  assert.deepEqual(fullDayEntryDuration({ ...night, breakMinutes: 45 }), {
+    hours: '7',
+    minutes: '15',
+  });
+  assert.equal(fullDayEntryDuration(rest), null);
+  assert.equal(fullDayEntryDuration(null), null);
+});
+
+test('calendar entry preview uses the same period estimate and replaces rather than duplicates', async () => {
+  const view = await loadSimpleEarningsViewFromSources('2026-07-25', source());
+  const draft = { type: 'overtime', date: '2026-07-24', kind: 'extra', hours: '2', minutes: '0' };
+  assert.deepEqual(previewSimpleEntryImpact(stored, view.period, '2026-07-25', draft), {
+    netDeltaMinorUnits: 60000,
+    netTotalMinorUnits: 4560000,
+  });
+  const withEntry = {
+    ...stored,
+    inputs: {
+      ...stored.inputs,
+      overtime: [{ id: 'ot_2', date: draft.date, kind: 'extra', minutes: 120 }],
+    },
+  };
+  assert.deepEqual(
+    previewSimpleEntryImpact(withEntry, view.period, '2026-07-25', { ...draft, hours: '3' }, 'ot_2'),
+    { netDeltaMinorUnits: 30000, netTotalMinorUnits: 4590000 },
+  );
+  assert.throws(() =>
+    previewSimpleEntryImpact(stored, view.period, '2026-07-25', { ...draft, date: '2026-07-26' }),
+  );
 });

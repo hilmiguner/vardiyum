@@ -7,11 +7,16 @@ import type { SimpleEarningsView } from '../domain/simple-earnings-view';
 type State =
   { status: 'loading' } | { status: 'error' } | { status: 'loaded'; view: SimpleEarningsView };
 
-export function useSimpleEarningsView(date: string, selectedPeriodKey?: string) {
+export function useSimpleEarningsView(
+  date: string,
+  selectedPeriodKey?: string,
+  selectedDate?: string,
+) {
   const [request, setRequest] = useState(0);
   const [loaded, setLoaded] = useState<{
     date: string;
     selectedPeriodKey: string | undefined;
+    selectedDate: string | undefined;
     request: number;
     state: State;
   } | null>(null);
@@ -25,10 +30,10 @@ export function useSimpleEarningsView(date: string, selectedPeriodKey?: string) 
         const current = ++generation;
         const publish = (state: State) => {
           if (active && current === generation)
-            setLoaded({ date, selectedPeriodKey, request, state });
+            setLoaded({ date, selectedPeriodKey, selectedDate, request, state });
         };
         publish({ status: 'loading' });
-        void loadSimpleEarningsView(date, selectedPeriodKey)
+        void loadSimpleEarningsView(date, selectedPeriodKey, selectedDate)
           .then((view) => publish({ status: 'loaded', view }))
           .catch(() => publish({ status: 'error' }));
       };
@@ -40,12 +45,13 @@ export function useSimpleEarningsView(date: string, selectedPeriodKey?: string) 
         active = false;
         subscription.remove();
       };
-    }, [date, selectedPeriodKey, request]),
+    }, [date, selectedPeriodKey, selectedDate, request]),
   );
 
   const state: State =
     loaded?.date === date &&
     loaded.selectedPeriodKey === selectedPeriodKey &&
+    loaded.selectedDate === selectedDate &&
     loaded.request === request
       ? loaded.state
       : { status: 'loading' };

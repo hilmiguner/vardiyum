@@ -104,9 +104,11 @@ export async function loadSimpleEarningsViewFromSources(
     readJournal: () => Promise<SimpleStoredEarnings | null>;
   },
   selectedPeriodKey?: string,
+  selectedDate?: string,
 ): Promise<SimpleEarningsView> {
   const startDay = await sources.readStartDay();
-  const key = selectedPeriodKey ?? payPeriodForDate(date, startDay);
+  if (selectedDate !== undefined) calendarOrdinal(selectedDate);
+  const key = selectedPeriodKey ?? payPeriodForDate(selectedDate ?? date, startDay);
   const period = customPayPeriodBounds(key, startDay);
   const stored = await sources.readJournal();
   if ((await sources.readStartDay()) !== startDay) throw new Error('STALE_PAY_PERIOD');

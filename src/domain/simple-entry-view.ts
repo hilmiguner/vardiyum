@@ -1,5 +1,12 @@
 import { customPayPeriodBounds, payPeriodForDate, type CustomPayPeriod } from './pay-period.ts';
-import { addCalendarDays, calendarOrdinal } from './shift-engine.ts';
+import {
+  addCalendarDays,
+  calendarOrdinal,
+  plannedWallMinutes,
+  validateTemplate,
+  type ShiftTemplate,
+} from './shift-engine.ts';
+import { estimateSimpleEarningsPeriod } from './simple-earnings.ts';
 import type { SimpleStoredEarnings, SimpleEarningsChange } from './simple-earnings-store.ts';
 import {
   validateSimpleOvertimeEntry,
@@ -132,4 +139,52 @@ export function simpleEntryDraft(row: SimpleEntryRow): SimpleEntryDraft {
   return row.type === 'overtime'
     ? { type: 'overtime', date: row.entry.date, kind: row.entry.kind, ...duration }
     : { type: 'leave', date: row.entry.date, kind: row.entry.kind, ...duration };
+}
+
+// A full day uses the selected shift's planned working time, excluding its break.
+// Rest days have no inferred duration: the worker must enter actual overtime.
+export function fullDayEntryDuration(template: ShiftTemplate | null): {
+  hours: string;
+  minutes: string;
+} | null {
+  if (!template) return null;
+  const checked = validateTemplate(template);
+  if (checked.isRestDay) return null;
+  const total = plannedWallMinutes(checked) - checked.breakMinutes;
+  return { hours: String(Math.floor(total / 60)), minutes: String(total % 60) };
+}
+
+// Read-only preview: use the same validated change and period estimator as the
+// saved report. Replacing an entry must not add the old entry a second time.
+export function previewSimpleEntryImpact(
+  stored: SimpleStoredEarnings,
+  period: CustomPayPeriod,
+  today: string,
+  draft: SimpleEntryDraft,
+  editingId?: string,
+): { netDeltaMinorUnits: number; netTotalMinorUnits: number } | null {
+  const change = buildSimpleEntryChange(stored, period, today, draft, editingId);
+  const before = estimateSimpleEarningsPeriod(stored.inputs, period.periodKey, period.startDay);
+  const inputs =
+    change.kind === 'put_overtime'
+      ? {
+          ...stored.inputs,
+          overtime: [
+            ...stored.inputs.overtime.filter((row) => row.id !== change.entry.id),
+            change.entry,
+          ],
+        }
+      : change.kind === 'put_leave'
+        ? {
+            ...stored.inputs,
+            leave: [...stored.inputs.leave.filter((row) => row.id !== change.entry.id), change.entry],
+          }
+        : null;
+  if (!inputs) return null;
+  const after = estimateSimpleEarningsPeriod(inputs, period.periodKey, period.startDay);
+  if (before.status !== 'estimated' || after.status !== 'estimated') return null;
+  return {
+    netDeltaMinorUnits: after.total.netMinorUnits - before.total.netMinorUnits,
+    netTotalMinorUnits: after.total.netMinorUnits,
+  };
 }

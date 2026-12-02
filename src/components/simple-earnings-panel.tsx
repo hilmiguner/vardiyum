@@ -30,12 +30,15 @@ import { payPeriodForDate } from '../domain/pay-period';
 import {
   adjacentSimplePeriod,
   buildSimpleEntryChange,
+  fullDayEntryDuration,
+  previewSimpleEntryImpact,
   simpleEntryDraft,
   simplePeriodEntries,
   type SimpleEntryDraft,
   type SimpleEntryRow,
 } from '../domain/simple-entry-view';
 import type { SimpleEarningsChange } from '../domain/simple-earnings-store';
+import type { ShiftTemplate } from '../domain/shift-engine';
 import { usePalette } from '../theme/colors';
 import { Action, Heading, Muted, Panel } from './ui';
 import { useSimpleEarningsView } from './use-simple-earnings-view';
@@ -134,8 +137,8 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
     gross: '',
     weeklyHours: '',
     paidMonthlyHours: '',
-    holidayPolicy: null,
-    deductionPolicy: null,
+    holidayPolicy: 'double_additional',
+    deductionPolicy: 'confirmed_paid_minutes',
     serviceConfirmed: false,
     benefits: '',
     compensationDays: '',
@@ -160,7 +163,7 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
   const save = () => {
     if (lock.current) return;
     try {
-      const setup = buildSimpleSetup(draft, date);
+      const setup = buildSimpleSetup({ ...draft, leaveBalanceAsOf: date }, date);
       Alert.alert(
         l('Ücret bilgilerini kaydet', 'Save pay details'),
         l(
@@ -265,7 +268,6 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
       <Heading>{l('İş ve izin bilgileri', 'Employment and leave')}</Heading>
       {field('startedOn', l('İşe giriş (YYYY-AA-GG)', 'Employment start (YYYY-MM-DD)'))}
       {field('birthDate', l('Doğum tarihi (YYYY-AA-GG)', 'Birth date (YYYY-MM-DD)'))}
-      {field('leaveBalanceAsOf', l('Kalan izinlerini hangi tarihte öğrendin?', 'When was your leave balance checked?'))}
       {field(
         'remainingDays',
         l('Kalan yıllık izin (gün)', 'Remaining annual leave (days)'),
@@ -1001,26 +1003,33 @@ function ReadyEarnings({
   date,
   refresh,
   onPeriod,
+  selectedDate,
+  selectedTemplate,
 }: {
   view: Extract<SimpleEarningsView, { status: 'ready' }>;
   date: string;
   refresh: () => void;
   onPeriod: (key: string | undefined) => void;
+  selectedDate?: string;
+  selectedTemplate?: ShiftTemplate | null;
 }) {
-  const { l } = useCopy();
+  const { l, locale } = useCopy();
   const c = usePalette();
   const [editor, setEditor] = useState<{ draft: SimpleEntryDraft; id?: string } | null>(null);
   const [settings, setSettings] = useState<PaySettingsMode | null>(null);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const { stored, period } = view;
-  const rows = simplePeriodEntries(stored, period);
+  const periodRows = simplePeriodEntries(stored, period);
+  const rows = selectedDate ? periodRows.filter((row) => row.entry.date === selectedDate) : periodRows;
+  const fullDay = selectedTemplate ? fullDayEntryDuration(selectedTemplate) : null;
   const current = payPeriodForDate(date, period.startDay);
   const firstDay = stored.inputs.profile.employment.startedOn;
   const previous = adjacentSimplePeriod(period, date, firstDay, -1);
   const next = adjacentSimplePeriod(period, date, firstDay, 1);
   const lastDay = date < period.endDateInclusive ? date : period.endDateInclusive;
-  const canAdd = lastDay >= firstDay && lastDay >= period.startDate;
+  const entryDay = selectedDate ?? lastDay;
+  const canAdd = entryDay >= firstDay && entryDay >= period.startDate && entryDay <= lastDay;
   const duration = (minutes: number) =>
     String(Math.floor(minutes / 60)) +
     l(' sa ', ' h ') +
@@ -1173,7 +1182,7 @@ function ReadyEarnings({
     );
   };
   const add = (type: 'overtime' | 'leave') => {
-    const common = { date: lastDay, hours: '', minutes: '' };
+    const common = { date: entryDay, hours: '', minutes: '' };
     setEditor({
       draft:
         type === 'overtime'
@@ -1184,6 +1193,15 @@ function ReadyEarnings({
   const changeField = (field: 'date' | 'hours' | 'minutes', value: string) =>
     setEditor((old) => (old ? { ...old, draft: { ...old.draft, [field]: value } } : null));
   const draft = editor?.draft;
+  let impact: ReturnType<typeof previewSimpleEntryImpact> = null;
+  if (draft) {
+    try {
+      impact = previewSimpleEntryImpact(stored, period, date, draft, editor?.id);
+    } catch {
+      // Incomplete or invalid input must never display a guessed amount.
+    }
+  }
+  const money = (minor: number) => formatMoneyMinor(minor, 'TRY', locale);
   if (settings === 'employment') {
     return (
       <EmploymentCorrectionForm
@@ -1213,6 +1231,8 @@ function ReadyEarnings({
     simplePeriodBaseSource(stored.inputs.profile, period.periodKey, period.startDay) !== null;
   return (
     <>
+      {!selectedDate ? (
+        <>
       <Panel>
         <Heading>{l('Maaş dönemi', 'Pay period')}</Heading>
         <Muted>
@@ -1276,6 +1296,10 @@ function ReadyEarnings({
           />
         ) : null}
       </Panel>
+        </>
+      ) : (
+        <Summary view={view} compact />
+      )}
       <Panel>
         <Heading>{l('Mesai ve izin', 'Overtime and leave')}</Heading>
         {!editor ? (
@@ -1301,11 +1325,15 @@ function ReadyEarnings({
                   ? l('Mesai ekle', 'Add overtime')
                   : l('İzin ekle', 'Add leave')}
             </Heading>
-            <Field
-              label={l('Tarih (YYYY-AA-GG)', 'Date (YYYY-MM-DD)')}
-              value={draft.date}
-              onChange={(value) => changeField('date', value)}
-            />
+            {selectedDate ? (
+              <Muted>{selectedDate}</Muted>
+            ) : (
+              <Field
+                label={l('Tarih (YYYY-AA-GG)', 'Date (YYYY-MM-DD)')}
+                value={draft.date}
+                onChange={(value) => changeField('date', value)}
+              />
+            )}
             {draft.type === 'overtime' ? (
               <>
                 {(['extra', 'holiday'] as const).map((kind) => (
@@ -1329,8 +1357,8 @@ function ReadyEarnings({
                 ))}
                 <Muted>
                   {l(
-                    'Her kayıtta yalnızca gerçekten izin hesabına sayılan bir gün gir. Yıllık izin bakiyesi tarihine kadar olan günler açılış bakiyesine dahildir.',
-                    'Enter one actually charged leave day per entry. Days through the opening balance date are already included in that balance.',
+                    'Bir izin günü seç.',
+                    'Choose one day of leave.',
                   )}
                 </Muted>
               </>
@@ -1340,10 +1368,17 @@ function ReadyEarnings({
                 {draft.kind === 'unpaid' ? (
                   <Muted>
                     {l(
-                      'İşyerinin ücret kesintisine esas aldığı süreyi gir.',
-                      'Enter the duration your employer uses for the wage deduction.',
+                      'Kesilecek çalışma süresi.',
+                      'Working time to deduct.',
                     )}
                   </Muted>
+                ) : null}
+                {fullDay ? (
+                  <Action
+                    label={l('Tam gün', 'Full day')}
+                    disabled={busy}
+                    onPress={() => setEditor({ ...editor, draft: { ...draft, ...fullDay } })}
+                  />
                 ) : null}
                 <Field
                   label={l('Saat', 'Hours')}
@@ -1359,6 +1394,16 @@ function ReadyEarnings({
                 />
               </>
             ) : null}
+            {impact ? (
+              <View style={{ gap: 4 }}>
+                <Muted>{l('Maaşa etkisi', 'Pay impact')}</Muted>
+                <Text style={{ color: c.text, fontSize: 20, fontWeight: '700' }}>
+                  {impact.netDeltaMinorUnits >= 0 ? '+' : '−'}
+                  {money(Math.abs(impact.netDeltaMinorUnits))}
+                </Text>
+                <Muted>{l('Yeni tahmini net maaş', 'New estimated net pay')}: {money(impact.netTotalMinorUnits)}</Muted>
+              </View>
+            ) : null}
             <Action label={l('Kaydet', 'Save')} disabled={busy} onPress={save} />
             <Action
               label={l('Vazgeç', 'Cancel')}
@@ -1369,12 +1414,12 @@ function ReadyEarnings({
         ) : null}
       </Panel>
       <Panel>
-        <Heading>{l('Dönem kayıtları', 'Period entries')}</Heading>
+        <Heading>{selectedDate ? l('Günün kayıtları', 'Day entries') : l('Dönem kayıtları', 'Period entries')}</Heading>
         {rows.length === 0 ? (
           <Muted>
             {l(
-              'Bu dönemde mesai veya izin kaydı yok.',
-              'No overtime or leave entries in this period.',
+              'Henüz mesai veya izin kaydı yok.',
+              'No overtime or leave entries yet.',
             )}
           </Muted>
         ) : null}
@@ -1494,5 +1539,49 @@ export function SimpleTodayEarningsPanel({ date }: { date: string }) {
         onPress={() => router.push('/earnings')}
       />
     </>
+  );
+}
+
+/** Calendar uses the same journal, validation, revision guard and estimator. */
+export function SimpleCalendarEarningsPanel({
+  today,
+  selectedDate,
+  template,
+}: {
+  today: string;
+  selectedDate: string;
+  template: ShiftTemplate | null;
+}) {
+  const { l } = useCopy();
+  const router = useRouter();
+  const { state, refresh } = useSimpleEarningsView(today, undefined, selectedDate);
+  if (state.status === 'loading') return <Muted>{l('Yükleniyor…', 'Loading…')}</Muted>;
+  if (state.status === 'error')
+    return (
+      <Panel>
+        <Muted>{l('Kazanç bilgileri okunamadı.', 'Could not read earnings.')}</Muted>
+        <Action label={l('Yeniden dene', 'Retry')} onPress={refresh} />
+      </Panel>
+    );
+  if (state.view.status === 'unconfigured')
+    return (
+      <Panel>
+        <Heading>{l('Mesai ve izin', 'Overtime and leave')}</Heading>
+        <Action
+          label={l('Ücret bilgilerini tanımla', 'Set up your pay')}
+          onPress={() => router.push('/earnings')}
+        />
+      </Panel>
+    );
+  return (
+    <ReadyEarnings
+      key={selectedDate + ':' + state.view.period.startDay + ':' + state.view.stored.revision}
+      view={state.view}
+      date={today}
+      refresh={refresh}
+      onPeriod={() => undefined}
+      selectedDate={selectedDate}
+      selectedTemplate={template}
+    />
   );
 }
