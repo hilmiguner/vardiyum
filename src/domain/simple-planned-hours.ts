@@ -33,7 +33,9 @@ export function projectCurrentPlannedHours(
     const shift = resolveShift(day, schedule);
     if (!shift) return null;
     const template = validateTemplate(shift.template);
-    const minutes = template.isRestDay ? 0 : plannedWallMinutes(template) - template.breakMinutes;
+    const minutes = template.isRestDay
+      ? 0
+      : plannedWallMinutes(template) - template.breakMinutes;
     dailyMinutes[day] = minutes;
     totalMinutes += minutes;
   }

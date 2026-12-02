@@ -17,7 +17,9 @@ test('Calendar uses a localized month and selected-day routine checklist', () =>
   assert.ok(source.includes('new Intl.DateTimeFormat'));
   assert.ok(source.includes("timeZone: 'UTC'"));
   assert.ok(
-    source.includes('<RoutineDayChecklist key={selectedDate} date={selectedDate} showHistory />'),
+    source.includes(
+      '<RoutineDayChecklist key={selectedDate} date={selectedDate} showHistory />',
+    ),
   );
   assert.ok(source.includes('showWorkDetails ? ('));
 });

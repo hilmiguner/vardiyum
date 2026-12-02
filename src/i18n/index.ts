@@ -353,11 +353,9 @@ const resources = {
       earnCustomBreakNotEnabled:
         'Henüz Kazanç raporu, ücret profilleri veya CSV/JSON bu özel dönem beyanını kullanmaz. Hesaplama ve eski aylık mola geçmişi değişmez.',
       payPeriodPreferenceTitle: 'Maaş hesaplama dönemi',
-      payPeriodPreferenceExplanation:
-        'Maaşın hangi günden hangi güne hesaplanıyor?',
+      payPeriodPreferenceExplanation: 'Maaşın hangi günden hangi güne hesaplanıyor?',
       payPeriodPreferenceStartDay: 'Dönem başlangıç günü (1–28)',
-      payPeriodPreferenceHint:
-        'Takvim ayı için 1, 26–25 arası için 26 seç.',
+      payPeriodPreferenceHint: 'Takvim ayı için 1, 26–25 arası için 26 seç.',
       payPeriodPreferenceInvalid: '1–28 arasında bir tam gün seç.',
       payPeriodPreviewDates: 'Maaş dönemi: {{start}} – {{end}}',
       payPeriodPreviewUnavailable: 'Bu saat diliminde dönem önizlemesi oluşturulamadı.',
@@ -396,8 +394,7 @@ const resources = {
       upcoming: 'Önümüzdeki 14 gün',
       noRoutines: 'Henüz rutin kuralı bulunmuyor.',
       reminderGlobalTitle: 'Yerel rutin hatırlatmaları',
-      reminderGlobalExplanation:
-        'Görevlerin için bildirim al.',
+      reminderGlobalExplanation: 'Görevlerin için bildirim al.',
       reminderPermissionOn: 'Bildirimler etkin. Yaklaşan görevler cihazda planlanır.',
       reminderPermissionOff: 'Bildirimler kapalı; görevler yine çalışır.',
       reminderPermissionDenied:
@@ -1077,11 +1074,9 @@ const resources = {
       earnCustomBreakNotEnabled:
         'Earnings reports, pay profiles and CSV/JSON exports do not yet use this custom-period declaration. Calendar-month reports and existing break history are unchanged.',
       payPeriodPreferenceTitle: 'Pay period',
-      payPeriodPreferenceExplanation:
-        'Choose the first day of your pay period.',
+      payPeriodPreferenceExplanation: 'Choose the first day of your pay period.',
       payPeriodPreferenceStartDay: 'Period start day (1–28)',
-      payPeriodPreferenceHint:
-        'Choose 1 for calendar months, or 26 for a 26–25 period.',
+      payPeriodPreferenceHint: 'Choose 1 for calendar months, or 26 for a 26–25 period.',
       payPeriodPreferenceInvalid: 'Choose a whole-number day from 1 to 28.',
       payPeriodPreviewDates: 'Pay period: {{start}} – {{end}}',
       payPeriodPreviewUnavailable: 'Cannot preview the period in this time zone.',
@@ -1120,8 +1115,7 @@ const resources = {
       upcoming: 'Next 14 days',
       noRoutines: 'No routine rules yet.',
       reminderGlobalTitle: 'Local routine reminders',
-      reminderGlobalExplanation:
-        'Get reminders for your tasks.',
+      reminderGlobalExplanation: 'Get reminders for your tasks.',
       reminderPermissionOn: 'Reminders enabled. Upcoming tasks are scheduled on this device.',
       reminderPermissionOff: 'Reminders are off; your checklists still work.',
       reminderPermissionDenied:

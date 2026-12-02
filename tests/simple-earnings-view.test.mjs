@@ -5,7 +5,10 @@ import {
   parseSimpleHours,
   loadSimpleEarningsViewFromSources,
 } from '../src/domain/simple-earnings-view.ts';
-import { fullDayEntryDuration, previewSimpleEntryImpact } from '../src/domain/simple-entry-view.ts';
+import {
+  fullDayEntryDuration,
+  previewSimpleEntryImpact,
+} from '../src/domain/simple-entry-view.ts';
 import { DEFAULT_TEMPLATES } from '../src/domain/shift-engine.ts';
 
 const draft = {
@@ -168,7 +171,13 @@ test('full-day shortcut deducts shift break and never infers rest-day overtime d
 
 test('calendar entry preview uses the same period estimate and replaces rather than duplicates', async () => {
   const view = await loadSimpleEarningsViewFromSources('2026-07-25', source());
-  const draft = { type: 'overtime', date: '2026-07-24', kind: 'extra', hours: '2', minutes: '0' };
+  const draft = {
+    type: 'overtime',
+    date: '2026-07-24',
+    kind: 'extra',
+    hours: '2',
+    minutes: '0',
+  };
   assert.deepEqual(previewSimpleEntryImpact(stored, view.period, '2026-07-25', draft), {
     netDeltaMinorUnits: 60000,
     netTotalMinorUnits: 4560000,
@@ -181,11 +190,20 @@ test('calendar entry preview uses the same period estimate and replaces rather t
     },
   };
   assert.deepEqual(
-    previewSimpleEntryImpact(withEntry, view.period, '2026-07-25', { ...draft, hours: '3' }, 'ot_2'),
+    previewSimpleEntryImpact(
+      withEntry,
+      view.period,
+      '2026-07-25',
+      { ...draft, hours: '3' },
+      'ot_2',
+    ),
     { netDeltaMinorUnits: 30000, netTotalMinorUnits: 4590000 },
   );
   assert.throws(() =>
-    previewSimpleEntryImpact(stored, view.period, '2026-07-25', { ...draft, date: '2026-07-26' }),
+    previewSimpleEntryImpact(stored, view.period, '2026-07-25', {
+      ...draft,
+      date: '2026-07-26',
+    }),
   );
 });
 
@@ -222,13 +240,33 @@ test('hourly current period projection uses planned shifts minus breaks, not his
   assert.equal(view.plannedHours.totalMinutes, 31 * 450);
   assert.equal(view.report.earnings.basis, 'planned_schedule_not_payroll');
   assert.equal(view.report.earnings.total.netMinorUnits, 4650000);
-  const draft = { type: 'leave', date: '2026-07-24', kind: 'unpaid', hours: '7', minutes: '30' };
+  const draft = {
+    type: 'leave',
+    date: '2026-07-24',
+    kind: 'unpaid',
+    hours: '7',
+    minutes: '30',
+  };
   assert.deepEqual(
-    previewSimpleEntryImpact(hourly, view.period, '2026-07-25', draft, undefined, view.plannedHours),
+    previewSimpleEntryImpact(
+      hourly,
+      view.period,
+      '2026-07-25',
+      draft,
+      undefined,
+      view.plannedHours,
+    ),
     { netDeltaMinorUnits: -150000, netTotalMinorUnits: 4500000 },
   );
   assert.equal(
-    previewSimpleEntryImpact(hourly, view.period, '2026-07-25', { ...draft, hours: '8' }, undefined, view.plannedHours),
+    previewSimpleEntryImpact(
+      hourly,
+      view.period,
+      '2026-07-25',
+      { ...draft, hours: '8' },
+      undefined,
+      view.plannedHours,
+    ),
     null,
   );
   const past = await loadSimpleEarningsViewFromSources('2026-07-25', sources, '2026-06');
@@ -262,9 +300,22 @@ test('monthly fixed base stays unchanged when the current schedule supplies an e
   assert.equal(view.report.earnings.total.netMinorUnits, 4500000);
   assert.equal(view.report.earnings.basis, 'planned_monthly_divisor_not_payroll');
   assert.equal(view.stored.inputs.profile.rates[0].paidMonthlyMinutes, null);
-  const draft = { type: 'overtime', date: '2026-07-24', kind: 'extra', hours: '2', minutes: '0' };
+  const draft = {
+    type: 'overtime',
+    date: '2026-07-24',
+    kind: 'extra',
+    hours: '2',
+    minutes: '0',
+  };
   assert.deepEqual(
-    previewSimpleEntryImpact(monthly, view.period, '2026-07-25', draft, undefined, view.plannedHours),
+    previewSimpleEntryImpact(
+      monthly,
+      view.period,
+      '2026-07-25',
+      draft,
+      undefined,
+      view.plannedHours,
+    ),
     { netDeltaMinorUnits: 58065, netTotalMinorUnits: 4558065 },
   );
   const past = await loadSimpleEarningsViewFromSources('2026-07-25', sources, '2026-06');

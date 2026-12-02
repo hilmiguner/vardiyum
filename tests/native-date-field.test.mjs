@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { civilPickerDate, pickerInitialDate, pickerValue } from '../src/domain/native-date-field.ts';
+import {
+  civilPickerDate,
+  pickerInitialDate,
+  pickerValue,
+} from '../src/domain/native-date-field.ts';
 
 test('native picker preserves civil dates including leap day and pre-1970 birthdays', () => {
   for (const value of ['1960-01-01', '2024-02-29', '2026-12-31']) {

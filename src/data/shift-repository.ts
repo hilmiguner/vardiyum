@@ -58,8 +58,7 @@ export async function loadSchedule(): Promise<ShiftSchedule> {
     breakMinutes: entry.break_minutes,
     isRestDay: entry.is_rest_day === 1,
   }));
-  const timeZone =
-    row?.timezone_id || readDeviceTimeZone() || 'UTC';
+  const timeZone = row?.timezone_id || readDeviceTimeZone() || 'UTC';
   let pattern: ShiftPattern | null = null;
   if (row) {
     const days = await db.getAllAsync<DayRow>(

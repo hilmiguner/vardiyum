@@ -220,10 +220,7 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
     <Panel>
       <Heading>{l('Ücret bilgilerini tanımla', 'Set up your pay')}</Heading>
       <Muted>
-        {l(
-          'Maaş ve izin bilgilerini bir kez gir.',
-          'Enter your pay and leave details once.',
-        )}
+        {l('Maaş ve izin bilgilerini bir kez gir.', 'Enter your pay and leave details once.')}
       </Muted>
       <Heading>{l('Ücret türü', 'Pay frequency')}</Heading>
       <Option
@@ -268,10 +265,7 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
           : l('Aylık brüt maaş (TL)', 'Gross monthly pay (TRY)'),
         true,
       )}
-      {field(
-        'effectiveFrom',
-        l('Bu ücretin geçerli olduğu ilk gün', 'Rate effective date'),
-      )}
+      {field('effectiveFrom', l('Bu ücretin geçerli olduğu ilk gün', 'Rate effective date'))}
       {field('weeklyHours', l('Haftalık çalışma saatin', 'Weekly work hours'), true)}
       <Heading>{l('İş ve izin bilgileri', 'Employment and leave')}</Heading>
       {field('startedOn', l('İşe giriş', 'Employment start'))}
@@ -363,7 +357,10 @@ function Summary({
     0,
   );
   const overtimeDuration =
-    Math.floor(overtimeMinutes / 60) + l(' sa ', ' h ') + (overtimeMinutes % 60) + l(' dk', ' min');
+    Math.floor(overtimeMinutes / 60) +
+    l(' sa ', ' h ') +
+    (overtimeMinutes % 60) +
+    l(' dk', ' min');
   const money = (value: number) => formatMoneyMinor(value, 'TRY', locale);
   const reasons: Record<string, string> = {
     partial_employment_period: l(
@@ -488,9 +485,16 @@ function Summary({
                 'Vardiya ve molalara göre tahmin. Ücretli dinlenme günleri dahil değildir.',
                 'Estimate from shifts and breaks. Paid rest days are not included.',
               )
-            : earnings.status === 'estimated' && earnings.basis === 'planned_monthly_divisor_not_payroll'
-              ? l('Mesai ve kesintiler vardiya planına göre tahmin edilir.', 'Overtime and deductions are estimated from the shift plan.')
-              : l('Tahmini tutar; resmi bordro değildir.', 'Estimated amount; not an official payslip.')}
+            : earnings.status === 'estimated' &&
+                earnings.basis === 'planned_monthly_divisor_not_payroll'
+              ? l(
+                  'Mesai ve kesintiler vardiya planına göre tahmin edilir.',
+                  'Overtime and deductions are estimated from the shift plan.',
+                )
+              : l(
+                  'Tahmini tutar; resmi bordro değildir.',
+                  'Estimated amount; not an official payslip.',
+                )}
         </Muted>
       </Panel>
       {!compact ? (
@@ -1224,7 +1228,14 @@ function ReadyEarnings({
   let impact: ReturnType<typeof previewSimpleEntryImpact> = null;
   if (draft) {
     try {
-      impact = previewSimpleEntryImpact(stored, period, date, draft, editor?.id, view.plannedHours);
+      impact = previewSimpleEntryImpact(
+        stored,
+        period,
+        date,
+        draft,
+        editor?.id,
+        view.plannedHours,
+      );
     } catch {
       // Incomplete or invalid input must never display a guessed amount.
     }
@@ -1422,7 +1433,8 @@ function ReadyEarnings({
                   {money(Math.abs(impact.netDeltaMinorUnits))}
                 </Text>
                 <Muted>
-                  {l('Yeni tahmini net maaş', 'New estimated net pay')}: {money(impact.netTotalMinorUnits)}
+                  {l('Yeni tahmini net maaş', 'New estimated net pay')}:{' '}
+                  {money(impact.netTotalMinorUnits)}
                 </Muted>
               </View>
             ) : null}
@@ -1437,10 +1449,14 @@ function ReadyEarnings({
       </Panel>
       <Panel>
         <Heading>
-          {selectedDate ? l('Günün kayıtları', 'Day entries') : l('Dönem kayıtları', 'Period entries')}
+          {selectedDate
+            ? l('Günün kayıtları', 'Day entries')
+            : l('Dönem kayıtları', 'Period entries')}
         </Heading>
         {rows.length === 0 ? (
-          <Muted>{l('Henüz mesai veya izin kaydı yok.', 'No overtime or leave entries yet.')}</Muted>
+          <Muted>
+            {l('Henüz mesai veya izin kaydı yok.', 'No overtime or leave entries yet.')}
+          </Muted>
         ) : null}
         {rows.map((row) => (
           <View

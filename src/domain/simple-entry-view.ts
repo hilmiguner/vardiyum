@@ -184,11 +184,19 @@ export function previewSimpleEntryImpact(
       : change.kind === 'put_leave'
         ? {
             ...stored.inputs,
-            leave: [...stored.inputs.leave.filter((row) => row.id !== change.entry.id), change.entry],
+            leave: [
+              ...stored.inputs.leave.filter((row) => row.id !== change.entry.id),
+              change.entry,
+            ],
           }
         : null;
   if (!inputs) return null;
-  const after = estimateSimpleEarningsPeriod(inputs, period.periodKey, period.startDay, plannedHours);
+  const after = estimateSimpleEarningsPeriod(
+    inputs,
+    period.periodKey,
+    period.startDay,
+    plannedHours,
+  );
   if (before.status !== 'estimated' || after.status !== 'estimated') return null;
   return {
     netDeltaMinorUnits: after.total.netMinorUnits - before.total.netMinorUnits,

@@ -86,7 +86,9 @@ export function NativeDateField({
       </Pressable>
       {Platform.OS === 'ios' && pending ? (
         <Modal transparent animationType="fade" onRequestClose={() => setPending(null)}>
-          <View style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'center', padding: 20 }}>
+          <View
+            style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'center', padding: 20 }}
+          >
             <View style={{ backgroundColor: c.card, borderRadius: 20, padding: 16, gap: 12 }}>
               <Text style={{ color: c.text, fontWeight: '700', fontSize: 18 }}>{label}</Text>
               <DateTimePicker

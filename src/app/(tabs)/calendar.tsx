@@ -39,11 +39,14 @@ export default function CalendarScreen() {
   const [showWorkDetails, setShowWorkDetails] = useState(false);
 
   const ordinal = calendarOrdinal(visibleMonth);
-  const monthTitle = new Intl.DateTimeFormat(i18n.language.startsWith('tr') ? 'tr-TR' : 'en-US', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(ordinal * 86_400_000));
+  const monthTitle = new Intl.DateTimeFormat(
+    i18n.language.startsWith('tr') ? 'tr-TR' : 'en-US',
+    {
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    },
+  ).format(new Date(ordinal * 86_400_000));
   const firstWeekday = (new Date(ordinal * 86_400_000).getUTCDay() + 6) % 7;
   const numberOfDays = calendarOrdinal(moveMonth(visibleMonth, 1)) - ordinal;
   const cells = Array.from({ length: firstWeekday + numberOfDays }, (_, index) =>
