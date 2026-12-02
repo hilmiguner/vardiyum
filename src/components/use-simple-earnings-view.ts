@@ -3,6 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { AppState } from 'react-native';
 import { loadSimpleEarningsView } from '../data/simple-earnings-repository';
 import type { SimpleEarningsView } from '../domain/simple-earnings-view';
+import { useAppState } from '../state/app-state';
 
 type State =
   { status: 'loading' } | { status: 'error' } | { status: 'loaded'; view: SimpleEarningsView };
@@ -12,11 +13,13 @@ export function useSimpleEarningsView(
   selectedPeriodKey?: string,
   selectedDate?: string,
 ) {
+  const { schedule } = useAppState();
   const [request, setRequest] = useState(0);
   const [loaded, setLoaded] = useState<{
     date: string;
     selectedPeriodKey: string | undefined;
     selectedDate: string | undefined;
+    schedule: typeof schedule;
     request: number;
     state: State;
   } | null>(null);
@@ -30,7 +33,7 @@ export function useSimpleEarningsView(
         const current = ++generation;
         const publish = (state: State) => {
           if (active && current === generation)
-            setLoaded({ date, selectedPeriodKey, selectedDate, request, state });
+            setLoaded({ date, selectedPeriodKey, selectedDate, schedule, request, state });
         };
         publish({ status: 'loading' });
         void loadSimpleEarningsView(date, selectedPeriodKey, selectedDate)
@@ -45,13 +48,14 @@ export function useSimpleEarningsView(
         active = false;
         subscription.remove();
       };
-    }, [date, selectedPeriodKey, selectedDate, request]),
+    }, [date, selectedPeriodKey, selectedDate, schedule, request]),
   );
 
   const state: State =
     loaded?.date === date &&
     loaded.selectedPeriodKey === selectedPeriodKey &&
     loaded.selectedDate === selectedDate &&
+    loaded.schedule === schedule &&
     loaded.request === request
       ? loaded.state
       : { status: 'loading' };

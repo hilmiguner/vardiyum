@@ -188,3 +188,50 @@ test('calendar entry preview uses the same period estimate and replaces rather t
     previewSimpleEntryImpact(stored, view.period, '2026-07-25', { ...draft, date: '2026-07-26' }),
   );
 });
+
+test('hourly current period projection uses planned shifts minus breaks, not historical estimates', async () => {
+  const hourly = {
+    ...stored,
+    inputs: {
+      ...stored.inputs,
+      profile: {
+        ...stored.inputs.profile,
+        rates: [
+          {
+            ...stored.inputs.profile.rates[0],
+            unit: 'hourly',
+            netMinorUnits: 20000,
+            grossMinorUnits: 30000,
+            paidMonthlyMinutes: null,
+          },
+        ],
+      },
+      deductionPolicy: 'confirmed_paid_minutes',
+    },
+  };
+  const schedule = {
+    pattern: { anchorDate: '2026-07-01', days: ['morning'] },
+    templates: DEFAULT_TEMPLATES.map((row) =>
+      row.id === 'morning' ? { ...row, breakMinutes: 30 } : row,
+    ),
+    overrides: {},
+    timeZone: 'Europe/Istanbul',
+  };
+  const sources = { ...source(1, hourly), readSchedule: async () => schedule };
+  const view = await loadSimpleEarningsViewFromSources('2026-07-25', sources);
+  assert.equal(view.plannedHours.totalMinutes, 31 * 450);
+  assert.equal(view.report.earnings.basis, 'planned_schedule_not_payroll');
+  assert.equal(view.report.earnings.total.netMinorUnits, 4650000);
+  const draft = { type: 'leave', date: '2026-07-24', kind: 'unpaid', hours: '7', minutes: '30' };
+  assert.deepEqual(
+    previewSimpleEntryImpact(hourly, view.period, '2026-07-25', draft, undefined, view.plannedHours),
+    { netDeltaMinorUnits: -150000, netTotalMinorUnits: 4500000 },
+  );
+  assert.equal(
+    previewSimpleEntryImpact(hourly, view.period, '2026-07-25', { ...draft, hours: '8' }, undefined, view.plannedHours),
+    null,
+  );
+  const past = await loadSimpleEarningsViewFromSources('2026-07-25', sources, '2026-06');
+  assert.equal(past.plannedHours, null);
+  assert.equal(past.report.earnings.reason, 'missing_paid_hours');
+});

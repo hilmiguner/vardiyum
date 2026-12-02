@@ -8,7 +8,8 @@ import {
   type SimplePayAgreement,
 } from './simple-pay-profile.ts';
 import type { HolidayPayPolicy, DeductionPolicy } from './simple-pay-policy.ts';
-import { calendarOrdinal } from './shift-engine.ts';
+import { calendarOrdinal, type ShiftSchedule } from './shift-engine.ts';
+import { projectCurrentPlannedHours, type SimplePlannedHours } from './simple-planned-hours.ts';
 
 export interface SimpleSetupDraft {
   birthDate: string;
@@ -95,6 +96,7 @@ export type SimpleEarningsView =
       stored: SimpleStoredEarnings;
       period: ReturnType<typeof customPayPeriodBounds>;
       report: SimpleDashboardReport;
+      plannedHours?: SimplePlannedHours | null;
     };
 
 export async function loadSimpleEarningsViewFromSources(
@@ -102,6 +104,7 @@ export async function loadSimpleEarningsViewFromSources(
   sources: {
     readStartDay: () => Promise<number>;
     readJournal: () => Promise<SimpleStoredEarnings | null>;
+    readSchedule?: () => Promise<ShiftSchedule>;
   },
   selectedPeriodKey?: string,
   selectedDate?: string,
@@ -111,12 +114,24 @@ export async function loadSimpleEarningsViewFromSources(
   const key = selectedPeriodKey ?? payPeriodForDate(selectedDate ?? date, startDay);
   const period = customPayPeriodBounds(key, startDay);
   const stored = await sources.readJournal();
+  const rate = stored?.inputs.profile.rates
+    .slice()
+    .reverse()
+    .find((row) => row.effectiveFrom <= period.startDate);
+  const plannedHours =
+    rate?.unit === 'hourly' &&
+    rate.paidMonthlyMinutes === null &&
+    sources.readSchedule &&
+    key === payPeriodForDate(date, startDay)
+      ? projectCurrentPlannedHours(await sources.readSchedule(), date, key, startDay)
+      : null;
   if ((await sources.readStartDay()) !== startDay) throw new Error('STALE_PAY_PERIOD');
   if (stored === null) return { status: 'unconfigured', startDay };
   return {
     status: 'ready',
     stored,
     period,
+    plannedHours,
     report: estimateSimpleDashboard(
       stored.inputs,
       date,
@@ -124,6 +139,7 @@ export async function loadSimpleEarningsViewFromSources(
       stored.qualifyingLeaveServiceConfirmed,
       stored.severance,
       key,
+      plannedHours,
     ),
   };
 }

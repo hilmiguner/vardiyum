@@ -1,4 +1,5 @@
 import { getDatabase } from './database';
+import { loadSchedule } from './shift-repository';
 import { loadPayPeriodStartDay } from './pay-period-repository';
 import { loadSimpleEarningsViewFromSources } from '../domain/simple-earnings-view';
 import {
@@ -43,6 +44,7 @@ export function loadSimpleEarningsView(
     {
       readStartDay: loadPayPeriodStartDay,
       readJournal: loadSimpleEarnings,
+      readSchedule: loadSchedule,
     },
     selectedPeriodKey,
     selectedDate,

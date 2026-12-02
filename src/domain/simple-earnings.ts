@@ -23,6 +23,7 @@ import {
   type SeveranceInput,
 } from './simple-severance.ts';
 import { calendarOrdinal } from './shift-engine.ts';
+import type { SimplePlannedHours } from './simple-planned-hours.ts';
 import type { SimplePolicyRevision } from './simple-pay-policy.ts';
 import {
   simplePeriodBaseSource,
@@ -53,13 +54,18 @@ type BlockReason =
   | 'deduction_exceeds_base'
   | 'amount_out_of_range';
 
+type EstimateBasis =
+  | 'full_period_known_rates_not_payroll'
+  | 'confirmed_period_base_not_payroll'
+  | 'planned_schedule_not_payroll';
+
 export type SimpleEarningsReport =
   | { status: 'blocked'; reason: BlockReason; periodKey: string; startDay: number }
   | {
       status: 'estimated';
       periodKey: string;
       startDay: number;
-      basis: 'full_period_known_rates_not_payroll' | 'confirmed_period_base_not_payroll';
+      basis: EstimateBasis;
       currency: 'TRY';
       base: SimpleOvertimeAmount;
       extra: SimpleOvertimeAmount;
@@ -87,6 +93,7 @@ export function estimateSimpleEarningsPeriod(
   input: SimpleEarningsInputs,
   periodKey: string,
   startDay: number,
+  plannedHours?: SimplePlannedHours | null,
 ): SimpleEarningsReport {
   const profile = validateSimplePayProfile(input.profile);
   const bounds = customPayPeriodBounds(periodKey, startDay);
@@ -126,8 +133,7 @@ export function estimateSimpleEarningsPeriod(
   );
   let base: SimpleOvertimeAmount;
   let paidMinutes = rate.paidMonthlyMinutes;
-  let basis: 'full_period_known_rates_not_payroll' | 'confirmed_period_base_not_payroll' =
-    'full_period_known_rates_not_payroll';
+  let basis: EstimateBasis = 'full_period_known_rates_not_payroll';
   const confirmations = (input.confirmedBases ?? []).map(validateSimplePeriodBase);
   const keys = confirmations.map((row) => row.periodKey + ':' + row.startDay);
   if (new Set(keys).size !== keys.length) throw new Error('DUPLICATE_SIMPLE_PERIOD_BASE');
@@ -141,6 +147,31 @@ export function estimateSimpleEarningsPeriod(
     base = confirmed;
     paidMinutes = confirmed.paidMinutes;
     basis = 'confirmed_period_base_not_payroll';
+  } else if (rate.unit === 'hourly' && rate.paidMonthlyMinutes === null && plannedHours) {
+    if (plannedHours.periodKey !== periodKey || plannedHours.startDay !== startDay)
+      return block('missing_paid_hours');
+    if (
+      !Number.isSafeInteger(plannedHours.totalMinutes) ||
+      plannedHours.totalMinutes < 0 ||
+      plannedHours.totalMinutes > 31 * 1440
+    )
+      return block('amount_out_of_range');
+    for (const row of input.leave) {
+      if (
+        inPeriod(row.date) &&
+        row.kind === 'unpaid' &&
+        row.unpaidMinutes! > (plannedHours.dailyMinutes[row.date] ?? 0)
+      )
+        return block('deduction_exceeds_base');
+    }
+    paidMinutes = plannedHours.totalMinutes;
+    basis = 'planned_schedule_not_payroll';
+    if (paidMinutes === 0) base = { netMinorUnits: 0, grossMinorUnits: 0 };
+    else {
+      const estimated = estimateSimpleMonthlyBase({ ...rate, paidMonthlyMinutes: paidMinutes });
+      if (estimated.status !== 'estimated') return block('missing_paid_hours');
+      base = estimated;
+    }
   } else {
     const estimated = estimateSimpleMonthlyBase(rate);
     if (estimated.status !== 'estimated') return block('missing_paid_hours');
@@ -202,6 +233,7 @@ export function estimateSimpleDashboard(
   qualifyingLeaveServiceConfirmed: boolean,
   severanceInput: Omit<SeveranceInput, 'asOf'>,
   selectedPeriodKey?: string,
+  plannedHours?: SimplePlannedHours | null,
 ): SimpleDashboardReport {
   calendarOrdinal(asOf);
   const profile = validateSimplePayProfile(input.profile);
@@ -211,6 +243,7 @@ export function estimateSimpleDashboard(
     input,
     selectedPeriodKey ?? currentPeriod,
     startDay,
+    plannedHours,
   );
   const annualLeave = estimateAnnualLeaveBalance(
     profile.employment,

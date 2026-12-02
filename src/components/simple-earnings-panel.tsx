@@ -366,6 +366,13 @@ function Summary({
   const { l, locale } = useCopy();
   const c = usePalette();
   const { earnings, annualLeave, severance } = view.report;
+  const rows = simplePeriodEntries(view.stored, view.period);
+  const overtimeMinutes = rows.reduce(
+    (total, row) => total + (row.type === 'overtime' ? row.entry.minutes : 0),
+    0,
+  );
+  const overtimeDuration =
+    Math.floor(overtimeMinutes / 60) + l(' sa ', ' h ') + (overtimeMinutes % 60) + l(' dk', ' min');
   const money = (value: number) => formatMoneyMinor(value, 'TRY', locale);
   const reasons: Record<string, string> = {
     partial_employment_period: l(
@@ -385,8 +392,8 @@ function Summary({
       'Rate changed. Confirm the period base again.',
     ),
     missing_paid_hours: l(
-      'Teyitli aylık ücret saati eksik.',
-      'Confirmed monthly paid hours are missing.',
+      'Ücret hesabı için çalışma süresi eksik.',
+      'Working hours are missing for the pay estimate.',
     ),
     holiday_policy: l(
       'Tatil mesaisi ödeme kuralı eksik.',
@@ -464,6 +471,11 @@ function Summary({
             {!compact ? (
               <>
                 {line(l('Temel ücret', 'Base pay'), money(earnings.base.netMinorUnits))}
+                {line(l('Toplam mesai', 'Total overtime'), overtimeDuration)}
+                {line(
+                  l('Toplam mesai kazancı', 'Total overtime pay'),
+                  '+' + money(earnings.extra.netMinorUnits + earnings.holiday.netMinorUnits),
+                )}
                 {line(l('Normal mesai', 'Overtime'), '+' + money(earnings.extra.netMinorUnits))}
                 {line(
                   l('Tatil mesaisi', 'Holiday overtime'),
@@ -480,10 +492,12 @@ function Summary({
           <Muted>{reason(earnings.reason)}</Muted>
         )}
         <Muted>
-          {l(
-            'Tam dönem için kayıtlı net ücretlere dayalı tahmin; resmi bordro değildir.',
-            'Full-period estimate using entered net rates; not an official payslip.',
-          )}
+          {earnings.status === 'estimated' && earnings.basis === 'planned_schedule_not_payroll'
+            ? l(
+                'Vardiya ve molalara göre tahmin. Ücretli dinlenme günleri dahil değildir.',
+                'Estimate from shifts and breaks. Paid rest days are not included.',
+              )
+            : l('Tahmini tutar; resmi bordro değildir.', 'Estimated amount; not an official payslip.')}
         </Muted>
       </Panel>
       {!compact ? (
@@ -1198,7 +1212,7 @@ function ReadyEarnings({
   let impact: ReturnType<typeof previewSimpleEntryImpact> = null;
   if (draft) {
     try {
-      impact = previewSimpleEntryImpact(stored, period, date, draft, editor?.id);
+      impact = previewSimpleEntryImpact(stored, period, date, draft, editor?.id, view.plannedHours);
     } catch {
       // Incomplete or invalid input must never display a guessed amount.
     }

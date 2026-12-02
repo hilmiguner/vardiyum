@@ -7,6 +7,7 @@ import {
   type ShiftTemplate,
 } from './shift-engine.ts';
 import { estimateSimpleEarningsPeriod } from './simple-earnings.ts';
+import type { SimplePlannedHours } from './simple-planned-hours.ts';
 import type { SimpleStoredEarnings, SimpleEarningsChange } from './simple-earnings-store.ts';
 import {
   validateSimpleOvertimeEntry,
@@ -162,9 +163,15 @@ export function previewSimpleEntryImpact(
   today: string,
   draft: SimpleEntryDraft,
   editingId?: string,
+  plannedHours?: SimplePlannedHours | null,
 ): { netDeltaMinorUnits: number; netTotalMinorUnits: number } | null {
   const change = buildSimpleEntryChange(stored, period, today, draft, editingId);
-  const before = estimateSimpleEarningsPeriod(stored.inputs, period.periodKey, period.startDay);
+  const before = estimateSimpleEarningsPeriod(
+    stored.inputs,
+    period.periodKey,
+    period.startDay,
+    plannedHours,
+  );
   const inputs =
     change.kind === 'put_overtime'
       ? {
@@ -181,7 +188,7 @@ export function previewSimpleEntryImpact(
           }
         : null;
   if (!inputs) return null;
-  const after = estimateSimpleEarningsPeriod(inputs, period.periodKey, period.startDay);
+  const after = estimateSimpleEarningsPeriod(inputs, period.periodKey, period.startDay, plannedHours);
   if (before.status !== 'estimated' || after.status !== 'estimated') return null;
   return {
     netDeltaMinorUnits: after.total.netMinorUnits - before.total.netMinorUnits,
