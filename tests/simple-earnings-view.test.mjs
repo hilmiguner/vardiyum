@@ -235,3 +235,40 @@ test('hourly current period projection uses planned shifts minus breaks, not his
   assert.equal(past.plannedHours, null);
   assert.equal(past.report.earnings.reason, 'missing_paid_hours');
 });
+
+test('monthly fixed base stays unchanged when the current schedule supplies an estimated divisor', async () => {
+  const monthly = {
+    ...stored,
+    inputs: {
+      ...stored.inputs,
+      profile: {
+        ...stored.inputs.profile,
+        rates: [{ ...stored.inputs.profile.rates[0], paidMonthlyMinutes: null }],
+      },
+      holidayPolicy: 'double_additional',
+      deductionPolicy: 'confirmed_paid_minutes',
+    },
+  };
+  const schedule = {
+    pattern: { anchorDate: '2026-07-01', days: ['morning'] },
+    templates: DEFAULT_TEMPLATES.map((row) =>
+      row.id === 'morning' ? { ...row, breakMinutes: 30 } : row,
+    ),
+    overrides: {},
+    timeZone: 'Europe/Istanbul',
+  };
+  const sources = { ...source(1, monthly), readSchedule: async () => schedule };
+  const view = await loadSimpleEarningsViewFromSources('2026-07-25', sources);
+  assert.equal(view.report.earnings.total.netMinorUnits, 4500000);
+  assert.equal(view.report.earnings.basis, 'planned_monthly_divisor_not_payroll');
+  assert.equal(view.stored.inputs.profile.rates[0].paidMonthlyMinutes, null);
+  const draft = { type: 'overtime', date: '2026-07-24', kind: 'extra', hours: '2', minutes: '0' };
+  assert.deepEqual(
+    previewSimpleEntryImpact(monthly, view.period, '2026-07-25', draft, undefined, view.plannedHours),
+    { netDeltaMinorUnits: 58065, netTotalMinorUnits: 4558065 },
+  );
+  const past = await loadSimpleEarningsViewFromSources('2026-07-25', sources, '2026-06');
+  assert.equal(past.plannedHours, null);
+  assert.equal(past.report.earnings.total.netMinorUnits, 4500000);
+  assert.equal(past.report.earnings.basis, 'full_period_known_rates_not_payroll');
+});

@@ -57,7 +57,8 @@ type BlockReason =
 type EstimateBasis =
   | 'full_period_known_rates_not_payroll'
   | 'confirmed_period_base_not_payroll'
-  | 'planned_schedule_not_payroll';
+  | 'planned_schedule_not_payroll'
+  | 'planned_monthly_divisor_not_payroll';
 
 export type SimpleEarningsReport =
   | { status: 'blocked'; reason: BlockReason; periodKey: string; startDay: number }
@@ -105,23 +106,6 @@ export function estimateSimpleEarningsPeriod(
   });
   const inPeriod = (date: string) => date >= bounds.startDate && date < bounds.endExclusiveDate;
 
-  const overtime = estimateSimpleOvertime(
-    profile,
-    periodKey,
-    startDay,
-    input.overtime,
-    input.holidayPolicy,
-    input.policyHistory,
-  );
-  const deduction = estimateSimpleLeaveDeduction(
-    profile,
-    periodKey,
-    startDay,
-    input.leave,
-    input.deductionPolicy,
-    input.policyHistory,
-  );
-
   const partial = profile.employment.startedOn > bounds.startDate;
   if (profile.employment.startedOn >= bounds.endExclusiveDate)
     return block('partial_employment_period');
@@ -131,9 +115,55 @@ export function estimateSimpleEarningsPeriod(
   const transition = profile.rates.some(
     (row) => row.effectiveFrom > openingDate && inPeriod(row.effectiveFrom),
   );
+  const matchingPlan =
+    plannedHours?.periodKey === periodKey && plannedHours.startDay === startDay
+      ? plannedHours
+      : null;
+  const estimatedDivisor =
+    !partial &&
+    !transition &&
+    rate.unit === 'monthly' &&
+    rate.paidMonthlyMinutes === null &&
+    matchingPlan &&
+    matchingPlan.totalMinutes > 0 &&
+    Number.isSafeInteger(matchingPlan.totalMinutes) &&
+    matchingPlan.totalMinutes <= 31 * 1440
+      ? matchingPlan.totalMinutes
+      : null;
+  const adjustmentProfile =
+    estimatedDivisor === null
+      ? profile
+      : {
+          ...profile,
+          rates: profile.rates.map((row) =>
+            row.effectiveFrom === rate.effectiveFrom
+              ? { ...row, paidMonthlyMinutes: estimatedDivisor }
+              : row,
+          ),
+        };
+  const overtime = estimateSimpleOvertime(
+    adjustmentProfile,
+    periodKey,
+    startDay,
+    input.overtime,
+    input.holidayPolicy,
+    input.policyHistory,
+  );
+  const deduction = estimateSimpleLeaveDeduction(
+    adjustmentProfile,
+    periodKey,
+    startDay,
+    input.leave,
+    input.deductionPolicy,
+    input.policyHistory,
+  );
+
   let base: SimpleOvertimeAmount;
-  let paidMinutes = rate.paidMonthlyMinutes;
-  let basis: EstimateBasis = 'full_period_known_rates_not_payroll';
+  let paidMinutes = estimatedDivisor ?? rate.paidMonthlyMinutes;
+  let basis: EstimateBasis =
+    estimatedDivisor === null
+      ? 'full_period_known_rates_not_payroll'
+      : 'planned_monthly_divisor_not_payroll';
   const confirmations = (input.confirmedBases ?? []).map(validateSimplePeriodBase);
   const keys = confirmations.map((row) => row.periodKey + ':' + row.startDay);
   if (new Set(keys).size !== keys.length) throw new Error('DUPLICATE_SIMPLE_PERIOD_BASE');
@@ -176,6 +206,16 @@ export function estimateSimpleEarningsPeriod(
     const estimated = estimateSimpleMonthlyBase(rate);
     if (estimated.status !== 'estimated') return block('missing_paid_hours');
     base = estimated;
+  }
+  if (estimatedDivisor !== null && matchingPlan) {
+    for (const row of input.leave) {
+      if (
+        inPeriod(row.date) &&
+        row.kind === 'unpaid' &&
+        row.unpaidMinutes! > (matchingPlan.dailyMinutes[row.date] ?? 0)
+      )
+        return block('deduction_exceeds_base');
+    }
   }
   if (overtime.status !== 'estimated') return block(overtime.reason);
   if (deduction.status !== 'estimated') return block(deduction.reason);

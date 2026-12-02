@@ -211,8 +211,8 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
       <Heading>{l('Ücret bilgilerini tanımla', 'Set up your pay')}</Heading>
       <Muted>
         {l(
-          'Bir kez doldur. Mevcut eski kayıtların değişmez. Bildiğin net ve brüt tutarları gir; uygulama vergi hesaplamaz.',
-          'Set this up once. Your existing records remain unchanged. Enter known net and gross amounts; the app does not calculate taxes.',
+          'Maaş ve izin bilgilerini bir kez gir.',
+          'Enter your pay and leave details once.',
         )}
       </Muted>
       <Heading>{l('Ücret türü', 'Pay frequency')}</Heading>
@@ -244,27 +244,25 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
           'Take-home pay can change with deductions on gross pay.',
         )}
       </Muted>
-      {field('net', l('Net ücret (TL)', 'Net pay (TRY)'), true)}
-      {field('gross', l('Brüt ücret (TL)', 'Gross pay (TRY)'), true)}
+      {field(
+        'net',
+        draft.unit === 'hourly'
+          ? l('Saatlik net ücret (TL)', 'Net hourly pay (TRY)')
+          : l('Aylık net maaş (TL)', 'Net monthly pay (TRY)'),
+        true,
+      )}
+      {field(
+        'gross',
+        draft.unit === 'hourly'
+          ? l('Saatlik brüt ücret (TL)', 'Gross hourly pay (TRY)')
+          : l('Aylık brüt maaş (TL)', 'Gross monthly pay (TRY)'),
+        true,
+      )}
       {field(
         'effectiveFrom',
         l('Bu ücretin geçerli olduğu ilk gün', 'Rate effective date (YYYY-MM-DD)'),
       )}
-      {field('weeklyHours', l('Haftalık sözleşme saati', 'Contracted weekly hours'), true)}
-      {field(
-        'paidMonthlyHours',
-        l(
-          'Aylık ücretin karşılığı kaç saat? (Bilmiyorsan boş bırak)',
-          'Hours covered by monthly pay (optional)',
-        ),
-        true,
-      )}
-      <Muted>
-        {l(
-          'Mesai hesabında saatlik ücretini bulmak için kullanılır.',
-          'Used to estimate your hourly pay for overtime.',
-        )}
-      </Muted>
+      {field('weeklyHours', l('Haftalık çalışma saatin', 'Weekly work hours'), true)}
       <Heading>{l('İş ve izin bilgileri', 'Employment and leave')}</Heading>
       {field('startedOn', l('İşe giriş (YYYY-AA-GG)', 'Employment start (YYYY-MM-DD)'))}
       {field('birthDate', l('Doğum tarihi (YYYY-AA-GG)', 'Birth date (YYYY-MM-DD)'))}
@@ -273,75 +271,56 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
         l('Kalan yıllık izin (gün)', 'Remaining annual leave (days)'),
         true,
       )}
-      <Option
-        label={l(
-          'İşe girişten beri izin ve kıdem hesabımı etkileyen bir hizmet kesintim olmadı.',
-          'No break in service affecting my leave or severance.'
-        )}
-        selected={draft.serviceConfirmed}
-        onPress={() => set('serviceConfirmed', !draft.serviceConfirmed)}
-      />
       <Action
         label={
           details
-            ? l('Ek bilgileri kapat', 'Hide optional details')
-            : l('Ek bilgileri aç', 'Optional details')
+            ? l('Ek bilgileri kapat', 'Hide details')
+            : l('Ek bilgiler (isteğe bağlı)', 'Optional details')
         }
         onPress={() => setDetails((old) => !old)}
       />
       {details ? (
         <>
-          <Heading>{l('Tatil mesaisi', 'Holiday overtime')}</Heading>
-          <Option
-            label={l('Bilmiyorum', 'Not sure')}
-            selected={draft.holidayPolicy === null}
-            onPress={() => set('holidayPolicy', null)}
-          />
-          <Option
-            label={l('Normal ücrete ilave 2 kat', 'Additional 2× pay')}
-            selected={draft.holidayPolicy === 'double_additional'}
-            onPress={() => set('holidayPolicy', 'double_additional')}
-          />
+          {field(
+            'paidMonthlyHours',
+            l('Maaş hesabında kullanılan aylık saat', 'Monthly paid hours'),
+            true,
+          )}
+          <Muted>
+            {l(
+              'Biliyorsan gir. Boş bırakırsan güncel vardiya planına göre tahmin yapılır.',
+              'Enter if known. Otherwise the current shift plan is used for an estimate.',
+            )}
+          </Muted>
           <Option
             label={l(
-              'Toplam 2 kat, normal ücret zaten ödeniyor',
-              'Total 2×, base already paid',
+              'İşe girişten beri izin ve kıdemimi etkileyen bir hizmet kesintim olmadı.',
+              'No break in service affecting my leave or severance.',
             )}
-            selected={draft.holidayPolicy === 'double_total_base_paid'}
-            onPress={() => set('holidayPolicy', 'double_total_base_paid')}
-          />
-          <Heading>{l('Ücretsiz izin kesintisi', 'Unpaid leave deduction')}</Heading>
-          <Option
-            label={l('Bilmiyorum', 'Not sure')}
-            selected={draft.deductionPolicy === null}
-            onPress={() => set('deductionPolicy', null)}
-          />
-          <Option
-            label={l('Teyitli ücret dakikasına göre', 'Confirmed paid minutes')}
-            selected={draft.deductionPolicy === 'confirmed_paid_minutes'}
-            onPress={() => set('deductionPolicy', 'confirmed_paid_minutes')}
+            selected={draft.serviceConfirmed}
+            onPress={() => set('serviceConfirmed', !draft.serviceConfirmed)}
           />
           {field(
             'annualOverride',
             l(
-              'Daha yüksek sözleşme izin hakkı (gün, isteğe bağlı)',
-              'Higher contractual annual leave (optional days)',
+              'Yıllık izin hakkın (standarttan fazlaysa, gün)',
+              'Annual leave entitlement (if above standard, days)',
             ),
             true,
           )}
           {field(
             'benefits',
             l(
-              'Kıdeme dahil aylık brüt yan hak (TL, bilinmiyorsa boş; yoksa 0)',
-              'Eligible monthly gross severance benefits (TRY; unknown blank, none 0)',
+              'Kıdeme dahil yemek, yol vb. (aylık brüt TL, yoksa 0)',
+              'Monthly gross meal, travel, etc. included in severance (TRY, none 0)',
             ),
             true,
           )}
           {field(
             'compensationDays',
             l(
-              'Sözleşmedeki kıdem günü/yıl (boş: 30 günlük tahmin)',
-              'Contractual severance days/year (blank: 30-day estimate)',
+              'Kıdem hesabında yıl başına gün (boş: 30)',
+              'Severance days per year (blank: 30)',
             ),
             true,
           )}
@@ -366,6 +345,8 @@ function Summary({
   const { l, locale } = useCopy();
   const c = usePalette();
   const { earnings, annualLeave, severance } = view.report;
+  const opening = view.stored.inputs.profile.employment;
+  const knownOpeningBalance = view.report.asOf === opening.leaveBalanceAsOf;
   const rows = simplePeriodEntries(view.stored, view.period);
   const overtimeMinutes = rows.reduce(
     (total, row) => total + (row.type === 'overtime' ? row.entry.minutes : 0),
@@ -413,8 +394,8 @@ function Summary({
     ),
     amount_out_of_range: l('Tutar doğrulanamadı.', 'Amount could not be validated.'),
     service_history: l(
-      'Hak kazandıran hizmet süresi teyit edilmeli.',
-      'Qualifying service must be confirmed.',
+      'İzin ve kıdem hesabı için iş bilgilerini tamamla.',
+      'Complete employment details for leave and severance.',
     ),
     before_opening_balance: l(
       'Açılış izin bakiyesi henüz geçerli değil.',
@@ -425,8 +406,8 @@ function Summary({
       'Leave entries exceed the available balance.',
     ),
     benefits: l(
-      'Kıdeme dahil yan haklar teyit edilmeli.',
-      'Eligible benefits must be confirmed.',
+      'Kıdem için ek ücret bilgisi eksik.',
+      'Severance needs additional pay details.',
     ),
     cap: l(
       'Bu tarih için kıdem tavanı tanımlı değil.',
@@ -497,7 +478,9 @@ function Summary({
                 'Vardiya ve molalara göre tahmin. Ücretli dinlenme günleri dahil değildir.',
                 'Estimate from shifts and breaks. Paid rest days are not included.',
               )
-            : l('Tahmini tutar; resmi bordro değildir.', 'Estimated amount; not an official payslip.')}
+            : earnings.status === 'estimated' && earnings.basis === 'planned_monthly_divisor_not_payroll'
+              ? l('Mesai ve kesintiler vardiya planına göre tahmin edilir.', 'Overtime and deductions are estimated from the shift plan.')
+              : l('Tahmini tutar; resmi bordro değildir.', 'Estimated amount; not an official payslip.')}
         </Muted>
       </Panel>
       {!compact ? (
@@ -507,10 +490,16 @@ function Summary({
             <Text style={{ color: c.text, fontSize: 24, fontWeight: '700' }}>
               {annualLeave.status === 'estimated'
                 ? annualLeave.remainingDays + l(' gün', ' days')
-                : '—'}
+                : knownOpeningBalance
+                  ? opening.remainingAnnualLeaveDays + l(' gün', ' days')
+                  : '—'}
             </Text>
             {annualLeave.status === 'blocked' ? (
-              <Muted>{reason(annualLeave.reason)}</Muted>
+              <Muted>
+                {knownOpeningBalance
+                  ? l('Girdiğin izin bakiyesi.', 'Your recorded leave balance.')
+                  : reason(annualLeave.reason)}
+              </Muted>
             ) : null}
             <Muted>{view.report.asOf}</Muted>
           </Panel>

@@ -119,7 +119,7 @@ export async function loadSimpleEarningsViewFromSources(
     .reverse()
     .find((row) => row.effectiveFrom <= period.startDate);
   const plannedHours =
-    rate?.unit === 'hourly' &&
+    rate &&
     rate.paidMonthlyMinutes === null &&
     sources.readSchedule &&
     key === payPeriodForDate(date, startDay)
