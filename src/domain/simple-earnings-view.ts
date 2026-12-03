@@ -135,12 +135,15 @@ export async function loadSimpleEarningsViewFromSources(
   const recorded = recordedPlanFor(plans, key, startDay);
   const current = key === payPeriodForDate(date, startDay);
   const liveAllowed = current && canObservePeriodPlan(plans, date, startDay);
+  // Use a stored period plan even for a rate with explicit monthly hours:
+  // the period's full-day shortcut must not read today's changed template.
+  const needsProjection = rate?.paidMonthlyMinutes === null;
   const plannedHours =
-    rate && rate.paidMonthlyMinutes === null
-      ? liveAllowed && sources.readSchedule
-        ? projectCurrentPlannedHours(await sources.readSchedule(), date, key, startDay)
-        : recorded
-      : null;
+    liveAllowed && needsProjection && sources.readSchedule
+      ? projectCurrentPlannedHours(await sources.readSchedule(), date, key, startDay)
+      : !liveAllowed
+        ? recorded
+        : null;
   if ((await sources.readStartDay()) !== startDay) throw new Error('STALE_PAY_PERIOD');
   if (stored === null) return { status: 'unconfigured', startDay };
   return {

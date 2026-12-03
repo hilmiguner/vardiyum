@@ -1298,3 +1298,21 @@ test('recorded period plan is replayable, updates within its period and cannot r
   await assert.rejects(appendSimpleEarningsChange(store(db), third.revision, { kind: 'record_period_plan', plan: { ...august, totalMinutes: 1 } }), /INVALID_PERIOD_PLAN_TOTAL/);
   assert.deepEqual(rows(db), before);
 });
+
+test('custom period plan validates exact dates across leap February and rejects mismatched observation', async () => {
+  const { validateRecordedPeriodPlan, nextPeriodPlan } = await import('../src/domain/simple-planned-hours.ts');
+  const { DEFAULT_TEMPLATES } = await import('../src/domain/shift-engine.ts');
+  const schedule = {
+    pattern: { anchorDate: '2028-02-26', days: ['morning'] },
+    templates: DEFAULT_TEMPLATES,
+    overrides: {},
+    timeZone: 'Europe/Istanbul',
+  };
+  const plan = nextPeriodPlan([], schedule, '2028-03-01', 26);
+  assert.equal(plan.periodKey, '2028-02');
+  assert.equal(Object.keys(plan.dailyMinutes).length, 29);
+  assert.ok(Object.hasOwn(plan.dailyMinutes, '2028-02-29'));
+  assert.equal(plan.dailyMinutes['2028-03-25'], 480);
+  assert.throws(() => validateRecordedPeriodPlan({ ...plan, observedOn: '2028-03-26' }), /PLAN_OBSERVATION_OUTSIDE_PERIOD/);
+  assert.throws(() => validateRecordedPeriodPlan({ ...plan, dailyMinutes: { ...plan.dailyMinutes, '2028-03-26': 0 } }), /INVALID_PERIOD_PLAN_TOTAL/);
+});

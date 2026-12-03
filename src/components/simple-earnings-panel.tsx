@@ -1302,12 +1302,12 @@ function ReadyEarnings({
     setEditor((old) => (old ? { ...old, draft: { ...old.draft, [field]: value } } : null));
   const draft = editor?.draft;
   const dayRate = selectedDate ? simplePayRateOn(stored.inputs.profile, selectedDate) : null;
-  const savedMinutes = selectedDate && view.planObservedOn
-    ? view.plannedHours?.dailyMinutes[selectedDate]
-    : undefined;
+  const planMinutes = selectedDate ? view.plannedHours?.dailyMinutes[selectedDate] : undefined;
   const plannedFullDay =
-    savedMinutes !== undefined && savedMinutes > 0
-      ? { hours: String(Math.floor(savedMinutes / 60)), minutes: String(savedMinutes % 60) }
+    planMinutes !== undefined
+      ? planMinutes > 0
+        ? { hours: String(Math.floor(planMinutes / 60)), minutes: String(planMinutes % 60) }
+        : null
       : !view.planObservedOn && period.periodKey === current && selectedTemplate
         ? fullDayEntryDuration(selectedTemplate)
         : null;
@@ -1316,7 +1316,7 @@ function ReadyEarnings({
     plannedFullDay ??
     (!view.planObservedOn &&
     period.periodKey === current &&
-    selectedTemplate?.isRestDay &&
+    (planMinutes === 0 || (planMinutes === undefined && selectedTemplate?.isRestDay)) &&
     draft?.type === 'overtime' &&
     dailyMinutes
       ? { hours: String(Math.floor(dailyMinutes / 60)), minutes: String(dailyMinutes % 60) }

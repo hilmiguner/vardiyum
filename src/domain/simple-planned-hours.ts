@@ -53,7 +53,11 @@ export function validateRecordedPeriodPlan(value: RecordedPeriodPlan): RecordedP
   calendarOrdinal(value.observedOn);
   if (payPeriodForDate(value.observedOn, value.startDay) !== value.periodKey)
     throw new Error('PLAN_OBSERVATION_OUTSIDE_PERIOD');
-  if (!value.dailyMinutes || typeof value.dailyMinutes !== 'object' || Array.isArray(value.dailyMinutes))
+  if (
+    !value.dailyMinutes ||
+    typeof value.dailyMinutes !== 'object' ||
+    Array.isArray(value.dailyMinutes)
+  )
     throw new Error('INVALID_PERIOD_PLAN');
   const dailyMinutes: Record<string, number> = {};
   let totalMinutes = 0;
@@ -64,9 +68,18 @@ export function validateRecordedPeriodPlan(value: RecordedPeriodPlan): RecordedP
     dailyMinutes[day] = duration;
     totalMinutes += duration;
   }
-  if (Object.keys(value.dailyMinutes).length !== Object.keys(dailyMinutes).length || value.totalMinutes !== totalMinutes)
+  if (
+    Object.keys(value.dailyMinutes).length !== Object.keys(dailyMinutes).length ||
+    value.totalMinutes !== totalMinutes
+  )
     throw new Error('INVALID_PERIOD_PLAN_TOTAL');
-  return { periodKey: value.periodKey, startDay: value.startDay, dailyMinutes, totalMinutes, observedOn: value.observedOn };
+  return {
+    periodKey: value.periodKey,
+    startDay: value.startDay,
+    dailyMinutes,
+    totalMinutes,
+    observedOn: value.observedOn,
+  };
 }
 
 export function recordedPlanFor(
@@ -85,7 +98,9 @@ export function canObservePeriodPlan(
 ): boolean {
   calendarOrdinal(today);
   const key = payPeriodForDate(today, startDay);
-  return !plans.some((row) => row.startDay === startDay && (row.periodKey > key || row.observedOn > today));
+  return !plans.some(
+    (row) => row.startDay === startDay && (row.periodKey > key || row.observedOn > today),
+  );
 }
 
 /** A changed current plan creates one journal event; identical observations are no-ops. */

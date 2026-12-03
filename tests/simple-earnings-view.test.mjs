@@ -471,3 +471,39 @@ test('historical hourly report uses recorded plan instead of revised current sch
   const unrelated = await loadSimpleEarningsViewFromSources('2026-08-02', source(26, hourly), '2026-07');
   assert.equal(unrelated.plannedHours, null);
 });
+
+test('recorded monthly divisor remains stable after later break changes and allows a deliberate entry edit', async () => {
+  const { nextPeriodPlan } = await import('../src/domain/simple-planned-hours.ts');
+  const schedule = {
+    pattern: { anchorDate: '2026-07-01', days: ['morning'] },
+    templates: DEFAULT_TEMPLATES.map((row) =>
+      row.id === 'morning' ? { ...row, breakMinutes: 30 } : row,
+    ),
+    overrides: {},
+    timeZone: 'Europe/Istanbul',
+  };
+  const plan = nextPeriodPlan([], schedule, '2026-07-25', 1);
+  const monthly = {
+    ...stored,
+    inputs: {
+      ...stored.inputs,
+      profile: {
+        ...stored.inputs.profile,
+        rates: [{ ...stored.inputs.profile.rates[0], paidMonthlyMinutes: null }],
+      },
+      recordedPlans: [plan],
+      deductionPolicy: 'confirmed_paid_minutes',
+      overtime: [{ id: 'old_ot', date: '2026-07-24', kind: 'extra', minutes: 120 }],
+    },
+  };
+  const past = await loadSimpleEarningsViewFromSources('2026-08-02', {
+    ...source(1, monthly),
+    readSchedule: async () => { throw Error('HISTORICAL_READ_OF_LIVE_SCHEDULE'); },
+  }, '2026-07');
+  assert.equal(past.report.earnings.total.netMinorUnits, 4558065);
+  const change = { type: 'overtime', date: '2026-07-24', kind: 'extra', hours: '4', minutes: '0' };
+  assert.deepEqual(
+    previewSimpleEntryImpact(monthly, past.period, '2026-08-02', change, 'old_ot', past.plannedHours),
+    { netDeltaMinorUnits: 58064, netTotalMinorUnits: 4616129 },
+  );
+});
