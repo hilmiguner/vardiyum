@@ -61,7 +61,11 @@ export function validateRecordedPeriodPlan(value: RecordedPeriodPlan): RecordedP
     throw new Error('INVALID_PERIOD_PLAN');
   const dailyMinutes: Record<string, number> = {};
   let totalMinutes = 0;
-  for (let day = bounds.startDate; day < bounds.endExclusiveDate; day = addCalendarDays(day, 1)) {
+  for (
+    let day = bounds.startDate;
+    day < bounds.endExclusiveDate;
+    day = addCalendarDays(day, 1)
+  ) {
     const duration = value.dailyMinutes[day];
     if (!Number.isSafeInteger(duration) || duration < 0 || duration > 1440)
       throw new Error('INVALID_PERIOD_PLAN_DAY');

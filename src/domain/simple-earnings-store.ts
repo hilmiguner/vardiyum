@@ -26,7 +26,12 @@ import {
   type SimplePeriodBase,
 } from './simple-period-base.ts';
 
-import { canObservePeriodPlan, recordedPlanFor, validateRecordedPeriodPlan, type RecordedPeriodPlan } from './simple-planned-hours.ts';
+import {
+  canObservePeriodPlan,
+  recordedPlanFor,
+  validateRecordedPeriodPlan,
+  type RecordedPeriodPlan,
+} from './simple-planned-hours.ts';
 
 export const SIMPLE_EARNINGS_PREFIX = 'simple_earnings_v1:';
 const HEAD = SIMPLE_EARNINGS_PREFIX + 'head';
@@ -240,7 +245,9 @@ function apply(
       if (old && JSON.stringify(old.dailyMinutes) === JSON.stringify(plan.dailyMinutes))
         throw new Error('DUPLICATE_PERIOD_PLAN');
       inputs.recordedPlans = [
-        ...plans.filter((row) => row.periodKey !== plan.periodKey || row.startDay !== plan.startDay),
+        ...plans.filter(
+          (row) => row.periodKey !== plan.periodKey || row.startDay !== plan.startDay,
+        ),
         plan,
       ];
       break;

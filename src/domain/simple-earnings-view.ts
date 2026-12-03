@@ -9,7 +9,12 @@ import {
 } from './simple-pay-profile.ts';
 import type { HolidayPayPolicy, DeductionPolicy } from './simple-pay-policy.ts';
 import { calendarOrdinal, type ShiftSchedule } from './shift-engine.ts';
-import { canObservePeriodPlan, projectCurrentPlannedHours, recordedPlanFor, type SimplePlannedHours } from './simple-planned-hours.ts';
+import {
+  canObservePeriodPlan,
+  projectCurrentPlannedHours,
+  recordedPlanFor,
+  type SimplePlannedHours,
+} from './simple-planned-hours.ts';
 
 export interface SimpleSetupDraft {
   birthDate: string;
@@ -159,7 +164,9 @@ export async function loadSimpleEarningsViewFromSources(
     stored,
     period,
     plannedHours,
-    ...(!liveAllowed && recorded && plannedHours ? { planObservedOn: recorded.observedOn } : {}),
+    ...(!liveAllowed && recorded && plannedHours
+      ? { planObservedOn: recorded.observedOn }
+      : {}),
     report: estimateSimpleDashboard(
       stored.inputs,
       date,

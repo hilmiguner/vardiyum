@@ -55,7 +55,11 @@ export async function loadSimpleEarningsView(
     let stored = await readSimpleEarnings(journal);
     const schedule = await loadScheduleFrom(tx);
     // A stale render around midnight must not write yesterday's plan.
-    if (stored && date === localDateString() && date >= stored.inputs.profile.employment.startedOn) {
+    if (
+      stored &&
+      date === localDateString() &&
+      date >= stored.inputs.profile.employment.startedOn
+    ) {
       const plan = nextPeriodPlan(stored.inputs.recordedPlans ?? [], schedule, date, startDay);
       if (plan)
         stored = await appendSimpleEarningsChange(journal, stored.revision, {

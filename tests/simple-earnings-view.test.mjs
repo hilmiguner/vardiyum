@@ -430,7 +430,14 @@ test('daily pay counts workdays and deducts a full shorter shift as one wage', a
     minutes: '0',
   };
   assert.equal(
-    previewSimpleEntryImpact(daily, view.period, '2026-07-25', restLeave, undefined, view.plannedHours),
+    previewSimpleEntryImpact(
+      daily,
+      view.period,
+      '2026-07-25',
+      restLeave,
+      undefined,
+      view.plannedHours,
+    ),
     null,
   );
   const past = await loadSimpleEarningsViewFromSources('2026-07-25', sources, '2026-06');
@@ -442,7 +449,9 @@ test('historical hourly report uses recorded plan instead of revised current sch
   const { nextPeriodPlan } = await import('../src/domain/simple-planned-hours.ts');
   const schedule = {
     pattern: { anchorDate: '2026-07-01', days: ['morning'] },
-    templates: DEFAULT_TEMPLATES.map((row) => row.id === 'morning' ? { ...row, breakMinutes: 30 } : row),
+    templates: DEFAULT_TEMPLATES.map((row) =>
+      row.id === 'morning' ? { ...row, breakMinutes: 30 } : row,
+    ),
     overrides: {},
     timeZone: 'Europe/Istanbul',
   };
@@ -453,13 +462,26 @@ test('historical hourly report uses recorded plan instead of revised current sch
       ...stored.inputs,
       profile: {
         ...stored.inputs.profile,
-        rates: [{ ...stored.inputs.profile.rates[0], unit: 'hourly', netMinorUnits: 20000, grossMinorUnits: 30000, paidMonthlyMinutes: null }],
+        rates: [
+          {
+            ...stored.inputs.profile.rates[0],
+            unit: 'hourly',
+            netMinorUnits: 20000,
+            grossMinorUnits: 30000,
+            paidMonthlyMinutes: null,
+          },
+        ],
       },
       recordedPlans: [july],
       deductionPolicy: 'confirmed_paid_minutes',
     },
   };
-  const revised = { ...schedule, templates: schedule.templates.map((row) => row.id === 'morning' ? { ...row, breakMinutes: 60 } : row) };
+  const revised = {
+    ...schedule,
+    templates: schedule.templates.map((row) =>
+      row.id === 'morning' ? { ...row, breakMinutes: 60 } : row,
+    ),
+  };
   const sources = { ...source(1, hourly), readSchedule: async () => revised };
   const past = await loadSimpleEarningsViewFromSources('2026-08-02', sources, '2026-07');
   assert.equal(past.planObservedOn, '2026-07-31');
@@ -468,7 +490,11 @@ test('historical hourly report uses recorded plan instead of revised current sch
   const current = await loadSimpleEarningsViewFromSources('2026-08-02', sources);
   assert.equal(current.report.earnings.total.netMinorUnits, 4340000);
   assert.equal(current.planObservedOn, undefined);
-  const unrelated = await loadSimpleEarningsViewFromSources('2026-08-02', source(26, hourly), '2026-07');
+  const unrelated = await loadSimpleEarningsViewFromSources(
+    '2026-08-02',
+    source(26, hourly),
+    '2026-07',
+  );
   assert.equal(unrelated.plannedHours, null);
 });
 
@@ -496,18 +522,36 @@ test('recorded monthly divisor remains stable after later break changes and allo
       overtime: [{ id: 'old_ot', date: '2026-07-24', kind: 'extra', minutes: 120 }],
     },
   };
-  const past = await loadSimpleEarningsViewFromSources('2026-08-02', {
-    ...source(1, monthly),
-    readSchedule: async () => { throw Error('HISTORICAL_READ_OF_LIVE_SCHEDULE'); },
-  }, '2026-07');
+  const past = await loadSimpleEarningsViewFromSources(
+    '2026-08-02',
+    {
+      ...source(1, monthly),
+      readSchedule: async () => {
+        throw Error('HISTORICAL_READ_OF_LIVE_SCHEDULE');
+      },
+    },
+    '2026-07',
+  );
   assert.equal(past.report.earnings.total.netMinorUnits, 4558065);
-  const change = { type: 'overtime', date: '2026-07-24', kind: 'extra', hours: '4', minutes: '0' };
+  const change = {
+    type: 'overtime',
+    date: '2026-07-24',
+    kind: 'extra',
+    hours: '4',
+    minutes: '0',
+  };
   assert.deepEqual(
-    previewSimpleEntryImpact(monthly, past.period, '2026-08-02', change, 'old_ot', past.plannedHours),
+    previewSimpleEntryImpact(
+      monthly,
+      past.period,
+      '2026-08-02',
+      change,
+      'old_ot',
+      past.plannedHours,
+    ),
     { netDeltaMinorUnits: 58064, netTotalMinorUnits: 4616129 },
   );
 });
-
 
 test('mid-period new hire gets a shared plan estimate for a custom 26 to 25 pay period', async () => {
   const hired = buildSimpleSetup(

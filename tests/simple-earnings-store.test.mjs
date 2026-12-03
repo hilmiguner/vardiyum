@@ -1282,25 +1282,52 @@ test('recorded period plan is replayable, updates within its period and cannot r
   };
   const initial = await appendSimpleEarningsChange(store(db), 0, setup);
   const plan = nextPeriodPlan([], schedule, '2026-07-20', 1);
-  const first = await appendSimpleEarningsChange(store(db), initial.revision, { kind: 'record_period_plan', plan });
+  const first = await appendSimpleEarningsChange(store(db), initial.revision, {
+    kind: 'record_period_plan',
+    plan,
+  });
   assert.equal(nextPeriodPlan(first.inputs.recordedPlans, schedule, '2026-07-21', 1), null);
-  const revised = { ...schedule, templates: schedule.templates.map((row) => row.id === 'morning' ? { ...row, breakMinutes: 30 } : row) };
+  const revised = {
+    ...schedule,
+    templates: schedule.templates.map((row) =>
+      row.id === 'morning' ? { ...row, breakMinutes: 30 } : row,
+    ),
+  };
   const secondPlan = nextPeriodPlan(first.inputs.recordedPlans, revised, '2026-07-25', 1);
-  const second = await appendSimpleEarningsChange(store(db), first.revision, { kind: 'record_period_plan', plan: secondPlan });
+  const second = await appendSimpleEarningsChange(store(db), first.revision, {
+    kind: 'record_period_plan',
+    plan: secondPlan,
+  });
   const august = nextPeriodPlan(second.inputs.recordedPlans, schedule, '2026-08-01', 1);
-  const third = await appendSimpleEarningsChange(store(db), second.revision, { kind: 'record_period_plan', plan: august });
+  const third = await appendSimpleEarningsChange(store(db), second.revision, {
+    kind: 'record_period_plan',
+    plan: august,
+  });
   assert.deepEqual(await readSimpleEarnings(store(db)), third);
   assert.equal(third.inputs.recordedPlans[0].totalMinutes, 31 * 450);
   assert.equal(nextPeriodPlan(third.inputs.recordedPlans, schedule, '2026-07-31', 1), null);
   const before = rows(db);
-  await assert.rejects(appendSimpleEarningsChange(store(db), third.revision, { kind: 'record_period_plan', plan: { ...plan, observedOn: '2026-07-31' } }), /HISTORICAL_PERIOD_PLAN_LOCKED/);
+  await assert.rejects(
+    appendSimpleEarningsChange(store(db), third.revision, {
+      kind: 'record_period_plan',
+      plan: { ...plan, observedOn: '2026-07-31' },
+    }),
+    /HISTORICAL_PERIOD_PLAN_LOCKED/,
+  );
   assert.deepEqual(rows(db), before);
-  await assert.rejects(appendSimpleEarningsChange(store(db), third.revision, { kind: 'record_period_plan', plan: { ...august, totalMinutes: 1 } }), /INVALID_PERIOD_PLAN_TOTAL/);
+  await assert.rejects(
+    appendSimpleEarningsChange(store(db), third.revision, {
+      kind: 'record_period_plan',
+      plan: { ...august, totalMinutes: 1 },
+    }),
+    /INVALID_PERIOD_PLAN_TOTAL/,
+  );
   assert.deepEqual(rows(db), before);
 });
 
 test('custom period plan validates exact dates across leap February and rejects mismatched observation', async () => {
-  const { validateRecordedPeriodPlan, nextPeriodPlan } = await import('../src/domain/simple-planned-hours.ts');
+  const { validateRecordedPeriodPlan, nextPeriodPlan } =
+    await import('../src/domain/simple-planned-hours.ts');
   const { DEFAULT_TEMPLATES } = await import('../src/domain/shift-engine.ts');
   const schedule = {
     pattern: { anchorDate: '2028-02-26', days: ['morning'] },
@@ -1313,6 +1340,16 @@ test('custom period plan validates exact dates across leap February and rejects 
   assert.equal(Object.keys(plan.dailyMinutes).length, 29);
   assert.ok(Object.hasOwn(plan.dailyMinutes, '2028-02-29'));
   assert.equal(plan.dailyMinutes['2028-03-25'], 480);
-  assert.throws(() => validateRecordedPeriodPlan({ ...plan, observedOn: '2028-03-26' }), /PLAN_OBSERVATION_OUTSIDE_PERIOD/);
-  assert.throws(() => validateRecordedPeriodPlan({ ...plan, dailyMinutes: { ...plan.dailyMinutes, '2028-03-26': 0 } }), /INVALID_PERIOD_PLAN_TOTAL/);
+  assert.throws(
+    () => validateRecordedPeriodPlan({ ...plan, observedOn: '2028-03-26' }),
+    /PLAN_OBSERVATION_OUTSIDE_PERIOD/,
+  );
+  assert.throws(
+    () =>
+      validateRecordedPeriodPlan({
+        ...plan,
+        dailyMinutes: { ...plan.dailyMinutes, '2028-03-26': 0 },
+      }),
+    /INVALID_PERIOD_PLAN_TOTAL/,
+  );
 });

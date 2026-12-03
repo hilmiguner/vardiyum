@@ -220,7 +220,11 @@ export function estimateSimpleEarningsPeriod(
   if ((partial || transition || unknownOpening) && !automaticPartial) {
     if (!confirmed)
       return block(
-        unknownOpening ? 'missing_rate' : partial ? 'partial_employment_period' : 'rate_transition',
+        unknownOpening
+          ? 'missing_rate'
+          : partial
+            ? 'partial_employment_period'
+            : 'rate_transition',
       );
     if (confirmed.sourceSignature !== simplePeriodBaseSource(profile, periodKey, startDay))
       return block('stale_period_base');
@@ -237,7 +241,8 @@ export function estimateSimpleEarningsPeriod(
       if (duration > 0) days++;
       minutes += duration;
     }
-    const periodDays = calendarOrdinal(bounds.endExclusiveDate) - calendarOrdinal(bounds.startDate);
+    const periodDays =
+      calendarOrdinal(bounds.endExclusiveDate) - calendarOrdinal(bounds.startDate);
     if (
       Object.keys(matchingPlan.dailyMinutes).length !== periodDays ||
       minutes !== matchingPlan.totalMinutes

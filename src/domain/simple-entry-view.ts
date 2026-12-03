@@ -227,8 +227,7 @@ export function previewAnnualLeaveImpact(
   if (
     stored.inputs.serviceReconciledThrough !== undefined &&
     [before, change.entry].some(
-      (row) =>
-        row?.kind === 'unpaid' && row.date <= stored.inputs.serviceReconciledThrough!,
+      (row) => row?.kind === 'unpaid' && row.date <= stored.inputs.serviceReconciledThrough!,
     )
   )
     return null;

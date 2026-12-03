@@ -31,7 +31,8 @@ export function simplePeriodBaseSource(
   const opening = simplePayRateOn(checked, openingDate);
   if (!opening) {
     const known = checked.rates.filter(
-      (rate) => rate.effectiveFrom > openingDate && rate.effectiveFrom < bounds.endExclusiveDate,
+      (rate) =>
+        rate.effectiveFrom > openingDate && rate.effectiveFrom < bounds.endExclusiveDate,
     );
     if (known.length === 0) return null;
     // A confirmed whole-period base can cover the unknown opening segment.

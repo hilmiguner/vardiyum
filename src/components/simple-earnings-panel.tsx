@@ -534,7 +534,7 @@ function Summary({
         )}
         <Muted>
           {earnings.status === 'estimated' &&
-            earnings.basis === 'planned_partial_employment_not_payroll'
+          earnings.basis === 'planned_partial_employment_not_payroll'
             ? l(
                 'İşe girişten dönem sonuna kadar vardiya ve molalara göre tahmin. Ücretli dinlenme günleri dahil değildir.',
                 'Estimate from employment start to period end using shifts and breaks. Paid rest days are not included.',
@@ -1561,7 +1561,9 @@ function ReadyEarnings({
                   {leaveImpact.days + l(' gün', ' days')}
                 </Text>
                 {leaveImpact.basis === 'recorded' ? (
-                  <Muted>{l('Yeni hak edişler dahil değil.', 'New accruals not included.')}</Muted>
+                  <Muted>
+                    {l('Yeni hak edişler dahil değil.', 'New accruals not included.')}
+                  </Muted>
                 ) : null}
               </View>
             ) : null}

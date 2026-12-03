@@ -131,7 +131,9 @@ export function buildRateCorrection(
     weeklyMinutes: parsePayDuration(draft.weekly),
     paidMonthlyMinutes:
       draft.unit !== 'daily' && draft.monthly.trim() ? parsePayDuration(draft.monthly) : null,
-    ...(draft.unit === 'daily' ? { paidDailyMinutes: parsePayDuration(draft.daily ?? '') } : {}),
+    ...(draft.unit === 'daily'
+      ? { paidDailyMinutes: parsePayDuration(draft.daily ?? '') }
+      : {}),
   });
   if (rate.effectiveFrom > today) throw new Error('FUTURE_PAY_CHANGE');
   const index = stored.inputs.profile.rates.findIndex(

@@ -43,7 +43,8 @@ export type AnnualLeaveBalance =
 export type SimpleLeaveDeduction =
   | {
       status: 'blocked';
-      reason: 'missing_rate' | 'missing_paid_hours' | 'deduction_policy' | 'deduction_exceeds_base';
+      reason:
+        'missing_rate' | 'missing_paid_hours' | 'deduction_policy' | 'deduction_exceeds_base';
     }
   | { status: 'estimated'; netMinorUnits: number; grossMinorUnits: number };
 
