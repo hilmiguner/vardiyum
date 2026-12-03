@@ -155,7 +155,7 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
     setDraft((old) => ({ ...old, [key]: value }));
   }
   type TextKey = {
-    [K in keyof SimpleSetupDraft]: SimpleSetupDraft[K] extends string ? K : never;
+    [K in keyof SimpleSetupDraft]-?: SimpleSetupDraft[K] extends string ? K : never;
   }[keyof SimpleSetupDraft];
   const field = (key: TextKey, label: string, numeric = false) =>
     key === 'birthDate' || key === 'startedOn' || key === 'effectiveFrom' ? (
@@ -1297,11 +1297,17 @@ function ReadyEarnings({
     setEditor((old) => (old ? { ...old, draft: { ...old.draft, [field]: value } } : null));
   const draft = editor?.draft;
   const dayRate = selectedDate ? simplePayRateOn(stored.inputs.profile, selectedDate) : null;
-  const plannedFullDay = selectedTemplate ? fullDayEntryDuration(selectedTemplate) : null;
+  const plannedFullDay =
+    period.periodKey === current && selectedTemplate
+      ? fullDayEntryDuration(selectedTemplate)
+      : null;
   const dailyMinutes = dayRate?.unit === 'daily' ? dayRate.paidDailyMinutes : undefined;
   const fullDay =
     plannedFullDay ??
-    (selectedTemplate?.isRestDay && draft?.type === 'overtime' && dailyMinutes
+    (period.periodKey === current &&
+    selectedTemplate?.isRestDay &&
+    draft?.type === 'overtime' &&
+    dailyMinutes
       ? { hours: String(Math.floor(dailyMinutes / 60)), minutes: String(dailyMinutes % 60) }
       : null);
   let impact: ReturnType<typeof previewSimpleEntryImpact> = null;
