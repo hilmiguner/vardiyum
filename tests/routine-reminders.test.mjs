@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   completionKey,
   MAX_PENDING_ROUTINE_REMINDERS,
+  MAX_APP_PENDING_REMINDERS,
   REMINDER_OWNER,
   planRoutineReminders,
   reconcileReminderRequests,
@@ -238,7 +239,7 @@ test('native reconciliation preserves unrelated notifications and avoids duplica
     },
   };
   const result = await reconcileReminderRequests(port, base);
-  assert.deepEqual(result, { kept: 1, scheduled: 0, canceled: 2 });
+  assert.deepEqual(result, { kept: 1, scheduled: 0, canceled: 2, limited: 0 });
   assert.deepEqual(canceled, ['old-owned', 'duplicate-owned']);
   assert.deepEqual(scheduled, []);
   assert.equal(pending.find((p) => p.identifier === 'other-app').identifier, 'other-app');
@@ -271,6 +272,7 @@ test('removed and edited rule keys trigger reconciliation, but a scheduling fail
     kept: 0,
     scheduled: 1,
     canceled: 1,
+    limited: 0,
   });
   assert.deepEqual(canceled, ['old']);
   const broken = {
@@ -303,4 +305,118 @@ test('opt-out reconciliation cancels only owned pending requests', async () => {
   const result = await reconcileReminderRequests(port, []);
   assert.equal(result.canceled, 1);
   assert.deepEqual(canceled, ['ours']);
+});
+
+
+test('full replacement never exceeds app budget or cancels unrelated requests', async () => {
+  const desired = planRoutineReminders(
+    plan,
+    Array.from({ length: 6 }, (_, i) => rule('new' + i)),
+    new Set(),
+    now,
+  ).items;
+  const pending = [
+    ...Array.from({ length: 48 }, (_, i) => ({
+      identifier: 'stale' + i,
+      owner: REMINDER_OWNER,
+      key: 'old' + i,
+    })),
+    ...Array.from({ length: 16 }, (_, i) => ({
+      identifier: 'foreign' + i,
+      owner: 'another-feature',
+      key: 'f' + i,
+    })),
+  ];
+  let maximum = pending.length;
+  const port = {
+    async list() {
+      return [...pending];
+    },
+    async schedule(item) {
+      assert.ok(pending.length < MAX_APP_PENDING_REMINDERS);
+      pending.push({ identifier: item.key, owner: REMINDER_OWNER, key: item.key });
+      maximum = Math.max(maximum, pending.length);
+      return item.key;
+    },
+    async cancel(id) {
+      const index = pending.findIndex((row) => row.identifier === id);
+      assert.equal(pending[index].owner, REMINDER_OWNER);
+      pending.splice(index, 1);
+    },
+  };
+  assert.deepEqual(await reconcileReminderRequests(port, desired), {
+    kept: 0,
+    scheduled: 48,
+    canceled: 48,
+    limited: 0,
+  });
+  assert.equal(maximum, 64);
+  assert.equal(pending.filter((row) => row.owner === 'another-feature').length, 16);
+  assert.deepEqual(await reconcileReminderRequests(port, desired), {
+    kept: 48,
+    scheduled: 0,
+    canceled: 0,
+    limited: 0,
+  });
+});
+
+test('foreign requests reduce available slots and earliest reminders win', async () => {
+  const desired = planRoutineReminders(plan, [rule('a')], new Set(), now, 4).items;
+  const pending = Array.from({ length: 62 }, (_, i) => ({
+    identifier: 'foreign' + i,
+    owner: 'another-feature',
+    key: 'f' + i,
+  }));
+  const port = {
+    async list() {
+      return [...pending];
+    },
+    async schedule(item) {
+      pending.push({ identifier: item.key, owner: REMINDER_OWNER, key: item.key });
+      return item.key;
+    },
+    async cancel() {
+      throw new Error('MUST_NOT_CANCEL_FOREIGN');
+    },
+  };
+  assert.deepEqual(await reconcileReminderRequests(port, [...desired].reverse()), {
+    kept: 0,
+    scheduled: 2,
+    canceled: 0,
+    limited: 2,
+  });
+  assert.deepEqual(
+    pending.filter((row) => row.owner === REMINDER_OWNER).map((row) => row.key),
+    desired.slice(0, 2).map((row) => row.key),
+  );
+});
+
+test('capacity failure releases only the minimum stale slot and leaves desired requests intact', async () => {
+  const desired = planRoutineReminders(plan, [rule('a')], new Set(), now, 2).items;
+  const pending = [
+    { identifier: 'valid', owner: REMINDER_OWNER, key: desired[0].key },
+    { identifier: 'stale', owner: REMINDER_OWNER, key: 'old' },
+    ...Array.from({ length: 62 }, (_, i) => ({
+      identifier: 'foreign' + i,
+      owner: 'another-feature',
+      key: 'f' + i,
+    })),
+  ];
+  const canceled = [];
+  const port = {
+    async list() {
+      return [...pending];
+    },
+    async schedule() {
+      throw new Error('DEVICE_REJECTED');
+    },
+    async cancel(id) {
+      canceled.push(id);
+      pending.splice(pending.findIndex((row) => row.identifier === id), 1);
+    },
+  };
+  await assert.rejects(() => reconcileReminderRequests(port, desired), /DEVICE_REJECTED/);
+  assert.deepEqual(canceled, ['stale']);
+  assert.ok(pending.some((row) => row.identifier === 'valid'));
+  assert.equal(pending.filter((row) => row.owner === 'another-feature').length, 62);
 });

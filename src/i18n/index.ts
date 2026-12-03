@@ -402,7 +402,7 @@ const resources = {
       enableReminders: 'Bildirimleri etkinleştir',
       disableReminders: 'Bildirimleri kapat',
       reminderBestEffort:
-        'Yaklaşan 48 görev için bildirim planlanır. Gecikmeler olabilir. Uygulamayı düzenli aç.',
+        'En fazla 48 yaklaşan görev için, cihazın kapasitesine göre bildirim planlanır. Uygulamayı düzenli aç.',
       reminderTimeTitle: 'Hatırlatma saati (SS:DD, isteğe bağlı)',
       reminderTimeHint:
         'Boş bırakılırsa bildirim yok. Saat {{timeZone}} bölgesine göre yorumlanır; yaz/kış saati geçişindeki belirsiz saatler atlanır.',
@@ -1123,7 +1123,7 @@ const resources = {
       enableReminders: 'Enable reminders',
       disableReminders: 'Disable reminders',
       reminderBestEffort:
-        'Reminders are planned for up to 48 upcoming tasks. Delays are possible. Open the app regularly.',
+        'Up to 48 upcoming tasks are scheduled, subject to device capacity. Open the app regularly.',
       reminderTimeTitle: 'Reminder time (HH:mm, optional)',
       reminderTimeHint:
         'Leave blank for no reminder. Clock time uses {{timeZone}}; ambiguous or nonexistent DST times are skipped.',

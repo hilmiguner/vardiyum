@@ -28,15 +28,15 @@ export function syncLocalRoutineReminders(
 ): Promise<void> {
   const job = async () => {
     try {
-      const zone = readDeviceTimeZone();
-      // Provider persists and publishes the new zone before replanning.
-      if (zone && zone !== schedule.timeZone) return;
       const optedIn = await getReminderOptIn();
       const allowed = optedIn && (await hasNotificationPermission());
       if (!allowed) {
         await reconcileReminderRequests(notificationPort, []);
         return;
       }
+      // Opt-out must cancel owned reminders even while a zone update is pending.
+      const zone = readDeviceTimeZone();
+      if (zone && zone !== schedule.timeZone) return;
       await prepareReminderChannel();
       const now = new Date();
       const { rules, completedKeys } = await loadReminderData(
@@ -50,12 +50,13 @@ export function syncLocalRoutineReminders(
         plan.skippedAmbiguous ||
         plan.skippedNonexistent ||
         plan.skippedOverLimit ||
-        plan.skippedStaleTimeZone
+        plan.skippedStaleTimeZone ||
+        result.limited
       ) {
         console.info('ROUTINE_REMINDER_SYNC_SKIPS', {
           ambiguous: plan.skippedAmbiguous,
           nonexistent: plan.skippedNonexistent,
-          limited: plan.skippedOverLimit,
+          limited: plan.skippedOverLimit + result.limited,
           staleTimeZone: plan.skippedStaleTimeZone,
         });
       }
