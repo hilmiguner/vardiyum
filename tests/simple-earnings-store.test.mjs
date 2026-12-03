@@ -1242,3 +1242,30 @@ test('new same-day opening leave semantics survive journal replay, edit and remo
   assert.deepEqual(display(removed), { days: 10, basis: 'recorded' });
   assert.deepEqual(await readSimpleEarnings(store(db)), removed);
 });
+
+test('daily wage setup and dated raise replay without changing earlier rates', async (t) => {
+  const db = fixture(t);
+  const daily = {
+    ...rate,
+    unit: 'daily',
+    netMinorUnits: 150000,
+    grossMinorUnits: 200000,
+    paidMonthlyMinutes: null,
+    paidDailyMinutes: 450,
+  };
+  const initial = await appendSimpleEarningsChange(store(db), 0, {
+    ...setup,
+    setup: { ...setup.setup, profile: { ...setup.setup.profile, rates: [daily] } },
+  });
+  const draft = rateDraft(daily, '2026-07-01');
+  assert.equal(draft.daily, '7:30');
+  const saved = await appendSimpleEarningsChange(
+    store(db),
+    1,
+    buildRateChange(initial, { ...draft, net: '1600', gross: '2100' }, '2026-07-25'),
+  );
+  assert.deepEqual(saved.inputs.profile.rates[0], initial.inputs.profile.rates[0]);
+  assert.equal(saved.inputs.profile.rates[1].netMinorUnits, 160000);
+  assert.equal(saved.inputs.profile.rates[1].paidDailyMinutes, 450);
+  assert.deepEqual(await readSimpleEarnings(store(db)), saved);
+});

@@ -8,6 +8,7 @@ import {
 } from './simple-pay-policy.ts';
 import {
   simplePayRateOn,
+  simpleAdjustmentDivisor,
   validateSimplePayProfile,
   type SimplePayProfile,
   type SimplePayRate,
@@ -74,7 +75,7 @@ function amount(
   multiplierNumerator: number,
   multiplierDenominator: number,
 ): SimpleOvertimeAmount {
-  const divisor = rate.unit === 'hourly' ? 60 : rate.paidMonthlyMinutes!;
+  const divisor = simpleAdjustmentDivisor(rate)!;
   const n = BigInt(minutes) * BigInt(multiplierNumerator);
   const d = BigInt(divisor) * BigInt(multiplierDenominator);
   return {
@@ -124,7 +125,7 @@ export function estimateSimpleOvertime(
     if (entry.date < bounds.startDate || entry.date >= bounds.endExclusiveDate) continue;
     const rate = simplePayRateOn(checked, entry.date);
     if (!rate) return { status: 'blocked', reason: 'missing_rate' };
-    if (rate.unit === 'monthly' && rate.paidMonthlyMinutes === null)
+    if (simpleAdjustmentDivisor(rate) === null)
       return { status: 'blocked', reason: 'missing_paid_hours' };
     const dated = simplePolicyOn(history, entry.date);
     const policy = dated ? dated.holidayPolicy : holidayPolicy;

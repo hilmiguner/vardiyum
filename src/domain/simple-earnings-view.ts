@@ -24,6 +24,7 @@ export interface SimpleSetupDraft {
   gross: string;
   weeklyHours: string;
   paidMonthlyHours: string;
+  dailyHours?: string;
   holidayPolicy: HolidayPayPolicy | null;
   deductionPolicy: DeductionPolicy;
   serviceConfirmed: boolean;
@@ -71,9 +72,13 @@ export function buildSimpleSetup(
         netMinorUnits: parseMoneyMinor(draft.net),
         grossMinorUnits: parseMoneyMinor(draft.gross),
         weeklyMinutes: parseSimpleHours(draft.weeklyHours),
-        paidMonthlyMinutes: draft.paidMonthlyHours.trim()
-          ? parseSimpleHours(draft.paidMonthlyHours)
-          : null,
+        paidMonthlyMinutes:
+          draft.unit !== 'daily' && draft.paidMonthlyHours.trim()
+            ? parseSimpleHours(draft.paidMonthlyHours)
+            : null,
+        ...(draft.unit === 'daily'
+          ? { paidDailyMinutes: parseSimpleHours(draft.dailyHours ?? '') }
+          : {}),
       },
     ],
   });

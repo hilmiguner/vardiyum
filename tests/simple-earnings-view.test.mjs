@@ -375,3 +375,65 @@ test('annual leave preview does not use stale service review after changing a re
     null,
   );
 });
+
+test('daily pay counts workdays and deducts a full shorter shift as one wage', async () => {
+  const dailySetup = buildSimpleSetup(
+    {
+      ...draft,
+      unit: 'daily',
+      net: '1500',
+      gross: '2000',
+      dailyHours: '7,5',
+      holidayPolicy: 'double_additional',
+      deductionPolicy: 'confirmed_paid_minutes',
+    },
+    '2026-07-25',
+  );
+  const daily = {
+    ...stored,
+    inputs: {
+      ...stored.inputs,
+      profile: dailySetup.profile,
+      holidayPolicy: dailySetup.holidayPolicy,
+      deductionPolicy: dailySetup.deductionPolicy,
+      overtime: [
+        { id: 'normal', date: '2026-07-25', kind: 'extra', minutes: 120 },
+        { id: 'holiday', date: '2026-07-24', kind: 'holiday', minutes: 120 },
+      ],
+      leave: [{ id: 'dayoff', date: '2026-07-23', kind: 'unpaid', unpaidMinutes: 420 }],
+    },
+  };
+  const schedule = {
+    pattern: { anchorDate: '2026-07-01', days: ['morning', 'off'] },
+    templates: DEFAULT_TEMPLATES.map((row) =>
+      row.id === 'morning' ? { ...row, breakMinutes: 60 } : row,
+    ),
+    overrides: {},
+    timeZone: 'Europe/Istanbul',
+  };
+  const sources = { ...source(1, daily), readSchedule: async () => schedule };
+  const view = await loadSimpleEarningsViewFromSources('2026-07-25', sources);
+  assert.equal(view.plannedHours.totalMinutes, 16 * 420);
+  const report = view.report.earnings;
+  assert.equal(report.basis, 'planned_daily_wages_not_payroll');
+  assert.equal(report.base.netMinorUnits, 2400000);
+  assert.equal(report.extra.netMinorUnits, 60000);
+  assert.equal(report.holiday.netMinorUnits, 80000);
+  assert.equal(report.unpaidDeduction.netMinorUnits, 150000);
+  assert.equal(report.total.netMinorUnits, 2390000);
+  assert.equal(view.report.severance.status, 'blocked');
+  const restLeave = {
+    type: 'leave',
+    date: '2026-07-22',
+    kind: 'unpaid',
+    hours: '1',
+    minutes: '0',
+  };
+  assert.equal(
+    previewSimpleEntryImpact(daily, view.period, '2026-07-25', restLeave, undefined, view.plannedHours),
+    null,
+  );
+  const past = await loadSimpleEarningsViewFromSources('2026-07-25', sources, '2026-06');
+  assert.equal(past.plannedHours, null);
+  assert.equal(past.report.earnings.reason, 'missing_paid_hours');
+});

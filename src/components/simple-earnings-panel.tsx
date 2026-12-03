@@ -41,6 +41,7 @@ import {
 import { displayedAnnualLeaveBalance } from '../domain/simple-leave';
 import type { SimpleEarningsChange } from '../domain/simple-earnings-store';
 import type { ShiftTemplate } from '../domain/shift-engine';
+import { simplePayRateOn } from '../domain/simple-pay-profile';
 import { usePalette } from '../theme/colors';
 import { Action, Heading, Muted, Panel } from './ui';
 import { NativeDateField } from './native-date-field';
@@ -140,6 +141,7 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
     gross: '',
     weeklyHours: '',
     paidMonthlyHours: '',
+    dailyHours: '',
     holidayPolicy: 'double_additional',
     deductionPolicy: 'confirmed_paid_minutes',
     serviceConfirmed: false,
@@ -235,6 +237,11 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
         selected={draft.unit === 'hourly'}
         onPress={() => set('unit', 'hourly')}
       />
+      <Option
+        label={l('Günlük ücret', 'Daily pay')}
+        selected={draft.unit === 'daily'}
+        onPress={() => set('unit', 'daily')}
+      />
       <View style={{ height: 1, backgroundColor: c.border, marginVertical: 8 }} />
       <Heading>{l('Maaş anlaşması', 'Pay agreement')}</Heading>
       <Option
@@ -257,16 +264,31 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
         'net',
         draft.unit === 'hourly'
           ? l('Saatlik net ücret (TL)', 'Net hourly pay (TRY)')
-          : l('Aylık net maaş (TL)', 'Net monthly pay (TRY)'),
+          : draft.unit === 'daily'
+            ? l('Günlük net ücret (TL)', 'Net daily pay (TRY)')
+            : l('Aylık net maaş (TL)', 'Net monthly pay (TRY)'),
         true,
       )}
       {field(
         'gross',
         draft.unit === 'hourly'
           ? l('Saatlik brüt ücret (TL)', 'Gross hourly pay (TRY)')
-          : l('Aylık brüt maaş (TL)', 'Gross monthly pay (TRY)'),
+          : draft.unit === 'daily'
+            ? l('Günlük brüt ücret (TL)', 'Gross daily pay (TRY)')
+            : l('Aylık brüt maaş (TL)', 'Gross monthly pay (TRY)'),
         true,
       )}
+      {draft.unit === 'daily' ? (
+        <Field
+          label={l(
+            'Bir günlük ücret kaç saatlik çalışma? (ör. 7,5)',
+            'Hours covered by a daily wage (e.g. 7.5)',
+          )}
+          numeric
+          value={draft.dailyHours ?? ''}
+          onChange={(value) => set('dailyHours', value)}
+        />
+      ) : null}
       {field('effectiveFrom', l('Bu ücretin geçerli olduğu ilk gün', 'Rate effective date'))}
       {field('weeklyHours', l('Haftalık çalışma saatin', 'Weekly work hours'), true)}
       <Heading>{l('İş ve izin bilgileri', 'Employment and leave')}</Heading>
@@ -287,17 +309,21 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
       />
       {details ? (
         <>
-          {field(
-            'paidMonthlyHours',
-            l('Maaş hesabında kullanılan aylık saat', 'Monthly paid hours'),
-            true,
-          )}
-          <Muted>
-            {l(
-              'Biliyorsan gir. Boş bırakırsan güncel vardiya planına göre tahmin yapılır.',
-              'Enter if known. Otherwise the current shift plan is used for an estimate.',
-            )}
-          </Muted>
+          {draft.unit !== 'daily' ? (
+            <>
+              {field(
+                'paidMonthlyHours',
+                l('Maaş hesabında kullanılan aylık saat', 'Monthly paid hours'),
+                true,
+              )}
+              <Muted>
+                {l(
+                  'Biliyorsan gir. Boş bırakırsan güncel vardiya planına göre tahmin yapılır.',
+                  'Enter if known. Otherwise the current shift plan is used for an estimate.',
+                )}
+              </Muted>
+            </>
+          ) : null}
           <Option
             label={l(
               'İşe girişten beri izin ve kıdemimi etkileyen bir hizmet kesintim olmadı.',
@@ -496,7 +522,9 @@ function Summary({
           <Muted>{reason(earnings.reason)}</Muted>
         )}
         <Muted>
-          {earnings.status === 'estimated' && earnings.basis === 'planned_schedule_not_payroll'
+          {earnings.status === 'estimated' &&
+          (earnings.basis === 'planned_schedule_not_payroll' ||
+            earnings.basis === 'planned_daily_wages_not_payroll')
             ? l(
                 'Vardiya ve molalara göre tahmin. Ücretli dinlenme günleri dahil değildir.',
                 'Estimate from shifts and breaks. Paid rest days are not included.',
@@ -705,12 +733,17 @@ function PaySettingsForm({
             onPress={() => editRate('unit', 'hourly')}
           />
           <Option
-            label={l('Sabit net anlaşma', 'Fixed net agreement')}
+            label={l('Günlük ücret', 'Daily pay')}
+            selected={rate.unit === 'daily'}
+            onPress={() => editRate('unit', 'daily')}
+          />
+          <Option
+            label={l('Net maaş sabit', 'Fixed net pay')}
             selected={rate.agreement === 'fixed_net'}
             onPress={() => editRate('agreement', 'fixed_net')}
           />
           <Option
-            label={l('Brüt ücret anlaşması', 'Gross-based agreement')}
+            label={l('Brüt maaş sabit', 'Fixed gross pay')}
             selected={rate.agreement === 'gross_based'}
             onPress={() => editRate('agreement', 'gross_based')}
           />
@@ -734,20 +767,35 @@ function PaySettingsForm({
             value={rate.weekly}
             onChange={(v) => editRate('weekly', v)}
           />
-          <Field
-            label={l(
-              'Aylık ücret saati (ör. 225:00, bilinmiyorsa boş)',
-              'Paid monthly hours (e.g. 225:00, blank if unknown)',
-            )}
-            value={rate.monthly}
-            onChange={(v) => editRate('monthly', v)}
-          />
+          {rate.unit === 'daily' ? (
+            <Field
+              label={l(
+                'Bir günlük ücretin çalışma süresi (ör. 7:30)',
+                'Working time per daily wage (e.g. 7:30)',
+              )}
+              value={rate.daily ?? ''}
+              onChange={(v) => editRate('daily', v)}
+            />
+          ) : (
+            <Field
+              label={l(
+                'Maaş hesabında kullanılan aylık saat (isteğe bağlı)',
+                'Monthly paid hours (optional, e.g. 225:00)',
+              )}
+              value={rate.monthly}
+              onChange={(v) => editRate('monthly', v)}
+            />
+          )}
           <Heading>{l('Ücret geçmişi', 'Pay history')}</Heading>
           {[...rates].reverse().map((row) => (
             <Muted key={row.effectiveFrom}>
               {row.effectiveFrom} · {money(row.netMinorUnits)} {l('net', 'net')} /{' '}
               {money(row.grossMinorUnits)} {l('brüt', 'gross')} ·{' '}
-              {row.unit === 'monthly' ? l('aylık', 'monthly') : l('saatlik', 'hourly')}
+              {row.unit === 'monthly'
+                ? l('aylık', 'monthly')
+                : row.unit === 'daily'
+                  ? l('günlük', 'daily')
+                  : l('saatlik', 'hourly')}
             </Muted>
           ))}
         </>
@@ -1078,7 +1126,6 @@ function ReadyEarnings({
   const rows = selectedDate
     ? periodRows.filter((row) => row.entry.date === selectedDate)
     : periodRows;
-  const fullDay = selectedTemplate ? fullDayEntryDuration(selectedTemplate) : null;
   const current = payPeriodForDate(date, period.startDay);
   const firstDay = stored.inputs.profile.employment.startedOn;
   const previous = adjacentSimplePeriod(period, date, firstDay, -1);
@@ -1249,6 +1296,14 @@ function ReadyEarnings({
   const changeField = (field: 'date' | 'hours' | 'minutes', value: string) =>
     setEditor((old) => (old ? { ...old, draft: { ...old.draft, [field]: value } } : null));
   const draft = editor?.draft;
+  const dayRate = selectedDate ? simplePayRateOn(stored.inputs.profile, selectedDate) : null;
+  const plannedFullDay = selectedTemplate ? fullDayEntryDuration(selectedTemplate) : null;
+  const dailyMinutes = dayRate?.unit === 'daily' ? dayRate.paidDailyMinutes : undefined;
+  const fullDay =
+    plannedFullDay ??
+    (selectedTemplate?.isRestDay && draft?.type === 'overtime' && dailyMinutes
+      ? { hours: String(Math.floor(dailyMinutes / 60)), minutes: String(dailyMinutes % 60) }
+      : null);
   let impact: ReturnType<typeof previewSimpleEntryImpact> = null;
   let leaveImpact: ReturnType<typeof previewAnnualLeaveImpact> = null;
   if (draft) {

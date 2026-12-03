@@ -1,6 +1,6 @@
 import { calendarOrdinal } from './shift-engine.ts';
 
-export type SimplePayUnit = 'hourly' | 'monthly';
+export type SimplePayUnit = 'hourly' | 'daily' | 'monthly';
 export type SimplePayAgreement = 'fixed_net' | 'gross_based';
 
 /** All amounts use integer kurus; all durations use integer minutes. */
@@ -13,6 +13,8 @@ export interface SimplePayRate {
   readonly weeklyMinutes: number;
   /** Explicit agreed paid monthly hours; null means not confirmed. */
   readonly paidMonthlyMinutes: number | null;
+  /** Agreed working minutes represented by one daily wage; daily rates only. */
+  readonly paidDailyMinutes?: number;
 }
 
 export interface SimpleEmployment {
@@ -85,7 +87,7 @@ export function validateSimpleEmployment(value: SimpleEmployment): SimpleEmploym
 }
 
 export function validateSimplePayRate(value: SimplePayRate): SimplePayRate {
-  if (value.unit !== 'hourly' && value.unit !== 'monthly')
+  if (value.unit !== 'hourly' && value.unit !== 'daily' && value.unit !== 'monthly')
     throw new Error('INVALID_SIMPLE_PAY_UNIT');
   if (value.agreement !== 'fixed_net' && value.agreement !== 'gross_based')
     throw new Error('INVALID_SIMPLE_PAY_AGREEMENT');
@@ -93,6 +95,10 @@ export function validateSimplePayRate(value: SimplePayRate): SimplePayRate {
   const net = integer(value.netMinorUnits, 1, MAX_MONEY, 'INVALID_NET_RATE');
   const gross = integer(value.grossMinorUnits, 1, MAX_MONEY, 'INVALID_GROSS_RATE');
   if (net > gross) throw new Error('NET_RATE_EXCEEDS_GROSS');
+  if (value.unit === 'daily' && value.paidMonthlyMinutes !== null)
+    throw new Error('INVALID_DAILY_MONTHLY_MINUTES');
+  if (value.unit !== 'daily' && value.paidDailyMinutes !== undefined)
+    throw new Error('INVALID_DAILY_MINUTES');
 
   return {
     effectiveFrom: date(value.effectiveFrom),
@@ -101,6 +107,9 @@ export function validateSimplePayRate(value: SimplePayRate): SimplePayRate {
     netMinorUnits: net,
     grossMinorUnits: gross,
     weeklyMinutes: integer(value.weeklyMinutes, 1, 7 * 24 * 60, 'INVALID_WEEKLY_MINUTES'),
+    ...(value.unit === 'daily'
+      ? { paidDailyMinutes: integer(value.paidDailyMinutes!, 1, 1440, 'INVALID_DAILY_MINUTES') }
+      : {}),
     paidMonthlyMinutes:
       value.paidMonthlyMinutes === null
         ? null
@@ -152,6 +161,13 @@ export function simplePayRateOn(
   return null;
 }
 
+/** The agreed duration used for additional hourly amounts, never an inferred 225 hours. */
+export function simpleAdjustmentDivisor(rate: SimplePayRate): number | null {
+  if (rate.unit === 'hourly') return 60;
+  if (rate.unit === 'daily') return rate.paidDailyMinutes ?? null;
+  return rate.paidMonthlyMinutes;
+}
+
 /** Round positive rational kurus once, half-up. Never assume 45 hours = 225 paid hours. */
 function hourlyBase(rate: number, minutes: number): number {
   const result = (BigInt(rate) * BigInt(minutes) + 30n) / 60n;
@@ -162,7 +178,8 @@ function hourlyBase(rate: number, minutes: number): number {
 /** Full agreed month only. No proration, tax projection or overtime in this increment. */
 export function estimateSimpleMonthlyBase(rate: SimplePayRate): SimpleBaseEstimate {
   const value = validateSimplePayRate(rate);
-  if (value.unit === 'hourly' && value.paidMonthlyMinutes === null)
+  // A daily rate alone does not establish paid days in any month.
+  if (value.unit === 'daily' || (value.unit === 'hourly' && value.paidMonthlyMinutes === null))
     return { status: 'needs_paid_hours' };
 
   return {

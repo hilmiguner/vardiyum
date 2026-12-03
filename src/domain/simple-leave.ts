@@ -7,6 +7,7 @@ import {
 } from './simple-pay-policy.ts';
 import {
   simplePayRateOn,
+  simpleAdjustmentDivisor,
   validateSimpleEmployment,
   validateSimplePayProfile,
   type SimpleEmployment,
@@ -40,7 +41,10 @@ export type AnnualLeaveBalance =
     };
 
 export type SimpleLeaveDeduction =
-  | { status: 'blocked'; reason: 'missing_rate' | 'missing_paid_hours' | 'deduction_policy' }
+  | {
+      status: 'blocked';
+      reason: 'missing_rate' | 'missing_paid_hours' | 'deduction_policy' | 'deduction_exceeds_base';
+    }
   | { status: 'estimated'; netMinorUnits: number; grossMinorUnits: number };
 
 const ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/;
@@ -254,6 +258,7 @@ export function estimateSimpleLeaveDeduction(
   entries: readonly SimpleLeaveEntry[],
   deductionPolicy: 'confirmed_paid_minutes' | null,
   policyHistory: readonly SimplePolicyRevision[] = [],
+  plannedDailyMinutes?: Readonly<Record<string, number>>,
 ): SimpleLeaveDeduction {
   const checked = validateSimplePayProfile(profile);
   const bounds = customPayPeriodBounds(periodKey, startDay);
@@ -261,7 +266,7 @@ export function estimateSimpleLeaveDeduction(
     throw new Error('INVALID_DEDUCTION_POLICY');
   const history = validateSimplePolicyHistory(checked.employment.startedOn, policyHistory);
   const rows = validateEntries(checked.employment, entries);
-  const groups = new Map<string, { rate: SimplePayRate; minutes: number }>();
+  const groups = new Map<string, { rate: SimplePayRate; minutes: number; divisor: number }>();
   for (const row of rows) {
     if (
       row.kind !== 'unpaid' ||
@@ -274,16 +279,24 @@ export function estimateSimpleLeaveDeduction(
       return { status: 'blocked', reason: 'deduction_policy' };
     const rate = simplePayRateOn(checked, row.date);
     if (!rate) return { status: 'blocked', reason: 'missing_rate' };
-    if (rate.unit === 'monthly' && rate.paidMonthlyMinutes === null)
-      return { status: 'blocked', reason: 'missing_paid_hours' };
-    const minutes = (groups.get(rate.effectiveFrom)?.minutes ?? 0) + row.unpaidMinutes!;
-    groups.set(rate.effectiveFrom, { rate, minutes });
+    // A whole planned workday costs exactly one daily wage, even when shifts
+    // differ in length. Without a dated plan use the explicit agreed day only.
+    const divisor =
+      rate.unit === 'daily' && plannedDailyMinutes
+        ? (plannedDailyMinutes[row.date] ?? 0)
+        : simpleAdjustmentDivisor(rate);
+    if (divisor === null) return { status: 'blocked', reason: 'missing_paid_hours' };
+    if (rate.unit === 'daily' && (divisor <= 0 || row.unpaidMinutes! > divisor))
+      return { status: 'blocked', reason: 'deduction_exceeds_base' };
+    const key = rate.effectiveFrom + ':' + divisor;
+    const minutes = (groups.get(key)?.minutes ?? 0) + row.unpaidMinutes!;
+    groups.set(key, { rate, minutes, divisor });
   }
 
   let net = 0n;
   let gross = 0n;
-  for (const { rate, minutes } of groups.values()) {
-    const divisor = BigInt(rate.unit === 'hourly' ? 60 : rate.paidMonthlyMinutes!);
+  for (const { rate, minutes, divisor: durationDivisor } of groups.values()) {
+    const divisor = BigInt(durationDivisor);
     const duration = BigInt(minutes);
     net += (BigInt(rate.netMinorUnits) * duration + divisor / 2n) / divisor;
     gross += (BigInt(rate.grossMinorUnits) * duration + divisor / 2n) / divisor;

@@ -20,6 +20,7 @@ export interface SimpleRateDraft {
   gross: string;
   weekly: string;
   monthly: string;
+  daily?: string;
 }
 
 export function durationInput(minutes: number | null): string {
@@ -46,6 +47,7 @@ export function rateDraft(rate: SimplePayRate, effectiveFrom: string): SimpleRat
     gross: minorUnitsToInput(rate.grossMinorUnits),
     weekly: durationInput(rate.weeklyMinutes),
     monthly: durationInput(rate.paidMonthlyMinutes),
+    ...(rate.unit === 'daily' ? { daily: durationInput(rate.paidDailyMinutes ?? null) } : {}),
   };
 }
 
@@ -62,7 +64,9 @@ export function buildRateChange(
     netMinorUnits: parseMoneyMinor(draft.net),
     grossMinorUnits: parseMoneyMinor(draft.gross),
     weeklyMinutes: parsePayDuration(draft.weekly),
-    paidMonthlyMinutes: draft.monthly.trim() ? parsePayDuration(draft.monthly) : null,
+    paidMonthlyMinutes:
+      draft.unit !== 'daily' && draft.monthly.trim() ? parsePayDuration(draft.monthly) : null,
+    ...(draft.unit === 'daily' ? { paidDailyMinutes: parsePayDuration(draft.daily ?? '') } : {}),
   });
   if (rate.effectiveFrom > today) throw new Error('FUTURE_PAY_CHANGE');
   appendSimplePayRate(stored.inputs.profile, rate);

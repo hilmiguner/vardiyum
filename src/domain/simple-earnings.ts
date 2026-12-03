@@ -58,7 +58,8 @@ type EstimateBasis =
   | 'full_period_known_rates_not_payroll'
   | 'confirmed_period_base_not_payroll'
   | 'planned_schedule_not_payroll'
-  | 'planned_monthly_divisor_not_payroll';
+  | 'planned_monthly_divisor_not_payroll'
+  | 'planned_daily_wages_not_payroll';
 
 export type SimpleEarningsReport =
   | { status: 'blocked'; reason: BlockReason; periodKey: string; startDay: number }
@@ -141,6 +142,10 @@ export function estimateSimpleEarningsPeriod(
               : row,
           ),
         };
+  // Daily wages require the selected period's own schedule, not today's
+  // schedule reconstructed for an earlier month.
+  if (!partial && !transition && rate.unit === 'daily' && !matchingPlan)
+    return block('missing_paid_hours');
   const overtime = estimateSimpleOvertime(
     adjustmentProfile,
     periodKey,
@@ -156,6 +161,7 @@ export function estimateSimpleEarningsPeriod(
     input.leave,
     input.deductionPolicy,
     input.policyHistory,
+    matchingPlan?.dailyMinutes,
   );
 
   let base: SimpleOvertimeAmount;
@@ -177,6 +183,28 @@ export function estimateSimpleEarningsPeriod(
     base = confirmed;
     paidMinutes = confirmed.paidMinutes;
     basis = 'confirmed_period_base_not_payroll';
+  } else if (rate.unit === 'daily' && matchingPlan) {
+    let days = 0;
+    let minutes = 0;
+    for (const [day, duration] of Object.entries(matchingPlan.dailyMinutes)) {
+      if (!inPeriod(day) || !Number.isSafeInteger(duration) || duration < 0 || duration > 1440)
+        return block('amount_out_of_range');
+      calendarOrdinal(day);
+      if (duration > 0) days++;
+      minutes += duration;
+    }
+    const periodDays = calendarOrdinal(bounds.endExclusiveDate) - calendarOrdinal(bounds.startDate);
+    if (
+      Object.keys(matchingPlan.dailyMinutes).length !== periodDays ||
+      minutes !== matchingPlan.totalMinutes
+    )
+      return block('amount_out_of_range');
+    const net = BigInt(rate.netMinorUnits) * BigInt(days);
+    const gross = BigInt(rate.grossMinorUnits) * BigInt(days);
+    if (gross > MAX_MONEY) return block('amount_out_of_range');
+    base = { netMinorUnits: Number(net), grossMinorUnits: Number(gross) };
+    paidMinutes = minutes;
+    basis = 'planned_daily_wages_not_payroll';
   } else if (rate.unit === 'hourly' && rate.paidMonthlyMinutes === null && plannedHours) {
     if (plannedHours.periodKey !== periodKey || plannedHours.startDay !== startDay)
       return block('missing_paid_hours');

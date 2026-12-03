@@ -174,3 +174,13 @@ test('excessive hourly base fails closed rather than returning an unsafe total',
     /SIMPLE_BASE_OVERFLOW/,
   );
 });
+
+test('daily rate has an explicit paid day and never infers a monthly equivalent', () => {
+  const daily = { ...monthly, unit: 'daily', paidDailyMinutes: 450 };
+  assert.equal(validateSimplePayRate(daily).paidDailyMinutes, 450);
+  assert.deepEqual(estimateSimpleMonthlyBase(daily), { status: 'needs_paid_hours' });
+  assert.throws(() => validateSimplePayRate({ ...daily, paidDailyMinutes: undefined }));
+  assert.throws(() => validateSimplePayRate({ ...daily, paidDailyMinutes: 1441 }));
+  assert.throws(() => validateSimplePayRate({ ...daily, paidMonthlyMinutes: 13500 }));
+  assert.throws(() => validateSimplePayRate({ ...monthly, paidDailyMinutes: 450 }));
+});
