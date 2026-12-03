@@ -307,7 +307,6 @@ test('opt-out reconciliation cancels only owned pending requests', async () => {
   assert.deepEqual(canceled, ['ours']);
 });
 
-
 test('full replacement never exceeds app budget or cancels unrelated requests', async () => {
   const desired = planRoutineReminders(
     plan,
@@ -412,7 +411,10 @@ test('capacity failure releases only the minimum stale slot and leaves desired r
     },
     async cancel(id) {
       canceled.push(id);
-      pending.splice(pending.findIndex((row) => row.identifier === id), 1);
+      pending.splice(
+        pending.findIndex((row) => row.identifier === id),
+        1,
+      );
     },
   };
   await assert.rejects(() => reconcileReminderRequests(port, desired), /DEVICE_REJECTED/);

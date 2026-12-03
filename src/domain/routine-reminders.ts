@@ -172,7 +172,9 @@ export async function reconcileReminderRequests(
   );
   // Earliest requests first, even if a caller supplies an unsorted list.
   const target = [...desired]
-    .sort((a, b) => a.whenUtc.localeCompare(b.whenUtc) || a.routineId.localeCompare(b.routineId))
+    .sort(
+      (a, b) => a.whenUtc.localeCompare(b.whenUtc) || a.routineId.localeCompare(b.routineId),
+    )
     .slice(0, capacity);
   const keys = new Set(target.map((row) => row.key));
   const byKey = new Map<string, ScheduledReminder>();
