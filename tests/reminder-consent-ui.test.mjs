@@ -21,3 +21,14 @@ test('permission request stays user-initiated and denial does not opt in', () =>
   assert.ok(panel.includes('setOptedIn(permission);'));
   assert.ok(panel.includes('if (!permission) Alert.alert('));
 });
+
+
+test('opt-out cleanup occurs before stale device-zone planning guard', () => {
+  const coordinator = readFileSync(
+    new URL('../src/components/reminder-coordinator.tsx', import.meta.url),
+    'utf8',
+  );
+  const cleanup = coordinator.indexOf('reconcileReminderRequests(notificationPort, [])');
+  const zoneGuard = coordinator.indexOf('if (zone && zone !== schedule.timeZone) return');
+  assert.ok(cleanup >= 0 && zoneGuard > cleanup);
+});

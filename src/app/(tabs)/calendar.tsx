@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { useRouter } from 'expo-router';
-import { Alert, Pressable, Text, TextInput, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { Alert, AppState, Pressable, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Action, Heading, Muted, Page, Panel } from '../../components/ui';
@@ -15,6 +15,7 @@ import {
   calendarDateInZone,
   calendarOrdinal,
   moveMonth,
+  refreshCalendarClockInstant,
   resolveShift,
   type ShiftTemplate,
 } from '../../domain/shift-engine';
@@ -31,7 +32,28 @@ export default function CalendarScreen() {
   const router = useRouter();
   const { schedule, loading, error, changeDay, reload } = useAppState();
   const c = usePalette();
-  const today = calendarDateInZone(schedule.timeZone);
+  const [clockInstant, setClockInstant] = useState(() => Date.now());
+  useFocusEffect(
+    useCallback(() => {
+      const refreshDate = () => {
+        setClockInstant((previous) =>
+          refreshCalendarClockInstant(previous, Date.now(), schedule.timeZone),
+        );
+      };
+      refreshDate();
+      const timer = setInterval(refreshDate, 15_000);
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') refreshDate();
+      });
+      return () => {
+        clearInterval(timer);
+        subscription.remove();
+      };
+    }, [schedule.timeZone]),
+  );
+  // Refresh eligibility and estimates across midnight without moving a
+  // deliberately selected calendar day or overwriting its note draft.
+  const today = calendarDateInZone(schedule.timeZone, new Date(clockInstant));
   const [visibleMonth, setVisibleMonth] = useState(today.slice(0, 7) + '-01');
   const [selectedDate, setSelectedDate] = useState(today);
   const [noteDraft, setNoteDraft] = useState<{ date: string; value: string } | null>(null);

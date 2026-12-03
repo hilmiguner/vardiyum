@@ -1,7 +1,7 @@
 import { getDatabase } from './database';
 import { loadScheduleFrom } from './shift-repository';
 import { readPayPeriodStartDay } from '../domain/pay-period-settings';
-import { localDateString } from '../domain/shift-engine';
+import { calendarDateInZone } from '../domain/shift-engine';
 import { nextPeriodPlan } from '../domain/simple-planned-hours';
 import { loadSimpleEarningsViewFromSources } from '../domain/simple-earnings-view';
 import {
@@ -57,7 +57,7 @@ export async function loadSimpleEarningsView(
     // A stale render around midnight must not write yesterday's plan.
     if (
       stored &&
-      date === localDateString() &&
+      date === calendarDateInZone(schedule.timeZone) &&
       date >= stored.inputs.profile.employment.startedOn
     ) {
       const plan = nextPeriodPlan(stored.inputs.recordedPlans ?? [], schedule, date, startDay);

@@ -30,3 +30,22 @@ test('planned duration subtracts configured break for display only', () => {
   assert.ok(!source.includes("t('scheduledTimeZone'"));
   assert.ok(!source.includes("t('notActualWorkRecord'"));
 });
+
+
+test('Calendar refreshes civil day at midnight and foreground without moving selected day', () => {
+  const source = read('src/app/(tabs)/calendar.tsx');
+  assert.ok(source.includes('refreshCalendarClockInstant(previous, Date.now(), schedule.timeZone)'));
+  assert.ok(source.includes('setInterval(refreshDate, 15_000)'));
+  assert.ok(source.includes("if (state === 'active') refreshDate()"));
+  const refresh = source.slice(
+    source.indexOf('const refreshDate ='),
+    source.indexOf('const today = calendarDateInZone'),
+  );
+  assert.ok(!refresh.includes('setSelectedDate('));
+  assert.ok(!refresh.includes('setNoteDraft('));
+  assert.ok(
+    read('src/data/simple-earnings-repository.ts').includes(
+      'date === calendarDateInZone(schedule.timeZone)',
+    ),
+  );
+});

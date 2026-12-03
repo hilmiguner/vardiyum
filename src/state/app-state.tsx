@@ -118,7 +118,7 @@ export function AppStateProvider({ children }: PropsWithChildren) {
       if (state === 'active') sync();
     });
     return () => subscription.remove();
-  }, [calendar.timeZone, schedule.timeZone, loading, error, reload]);
+  }, [calendar?.timeZone, schedule.timeZone, loading, error, reload]);
 
   const saveConfig = useCallback(
     async (
