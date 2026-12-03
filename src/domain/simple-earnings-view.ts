@@ -127,10 +127,15 @@ export async function loadSimpleEarningsViewFromSources(
   const key = selectedPeriodKey ?? payPeriodForDate(selectedDate ?? date, startDay);
   const period = customPayPeriodBounds(key, startDay);
   const stored = await sources.readJournal();
-  const rate = stored?.inputs.profile.rates
+  const profile = stored?.inputs.profile;
+  const openingDate =
+    profile && profile.employment.startedOn > period.startDate
+      ? profile.employment.startedOn
+      : period.startDate;
+  const rate = profile?.rates
     .slice()
     .reverse()
-    .find((row) => row.effectiveFrom <= period.startDate);
+    .find((row) => row.effectiveFrom <= openingDate);
   const plans = stored?.inputs.recordedPlans ?? [];
   const recorded = recordedPlanFor(plans, key, startDay);
   const current = key === payPeriodForDate(date, startDay);

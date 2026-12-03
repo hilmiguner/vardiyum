@@ -29,7 +29,15 @@ export function simplePeriodBaseSource(
   if (startedOn >= bounds.endExclusiveDate) return null;
   const openingDate = startedOn > bounds.startDate ? startedOn : bounds.startDate;
   const opening = simplePayRateOn(checked, openingDate);
-  if (!opening) return null;
+  if (!opening) {
+    const known = checked.rates.filter(
+      (rate) => rate.effectiveFrom > openingDate && rate.effectiveFrom < bounds.endExclusiveDate,
+    );
+    if (known.length === 0) return null;
+    // A confirmed whole-period base can cover the unknown opening segment.
+    // Keep existing signatures byte-for-byte for previously supported cases.
+    return JSON.stringify([periodKey, startDay, startedOn, 'unknown_opening_rate', ...known]);
+  }
   const transitions = checked.rates.filter(
     (rate) => rate.effectiveFrom > openingDate && rate.effectiveFrom < bounds.endExclusiveDate,
   );

@@ -6,6 +6,8 @@ import {
   estimateSimpleEarningsPeriod,
 } from '../src/domain/simple-earnings.ts';
 
+import { confirmSimplePeriodBase } from '../src/domain/simple-period-base.ts';
+
 const rate = {
   effectiveFrom: '2026-01-01',
   unit: 'monthly',
@@ -216,4 +218,40 @@ test('malformed source and out of range combined amount fail closed', () => {
     period({ profile: high, overtime: [overtime('a', '2026-07-02', 'extra', 1440)] }).reason,
     'amount_out_of_range',
   );
+});
+
+
+test('new hire hourly and daily first period uses only planned days from employment start', () => {
+  const source = {
+    employment: { ...employment, startedOn: '2026-07-15', leaveBalanceAsOf: '2026-07-15' },
+    rates: [{ ...rate, effectiveFrom: '2026-07-15', unit: 'hourly', netMinorUnits: 20000, grossMinorUnits: 30000, paidMonthlyMinutes: null }],
+  };
+  const dailyMinutes = Object.fromEntries(
+    Array.from({ length: 31 }, (_, i) => ['2026-07-' + String(i + 1).padStart(2, '0'), 420]),
+  );
+  const plan = { periodKey: '2026-07', startDay: 1, dailyMinutes, totalMinutes: 31 * 420 };
+  const hourly = estimateSimpleEarningsPeriod({ ...input, profile: source }, '2026-07', 1, plan);
+  assert.equal(hourly.basis, 'planned_partial_employment_not_payroll');
+  assert.equal(hourly.base.netMinorUnits, 17 * 7 * 20000);
+  const daily = { ...source, rates: [{ ...source.rates[0], unit: 'daily', paidDailyMinutes: 450 }] };
+  const report = estimateSimpleEarningsPeriod({ ...input, profile: daily }, '2026-07', 1, plan);
+  assert.equal(report.basis, 'planned_partial_employment_not_payroll');
+  assert.equal(report.base.netMinorUnits, 17 * 20000);
+  assert.equal(estimateSimpleEarningsPeriod({ ...input, profile: daily }, '2026-07', 1, { ...plan, totalMinutes: 1 }).reason, 'amount_out_of_range');
+  const confirmed = confirmSimplePeriodBase(source, '2026-07', 1, {
+    netMinorUnits: 100000, grossMinorUnits: 150000, paidMinutes: 600,
+  });
+  assert.equal(estimateSimpleEarningsPeriod({ ...input, profile: source, confirmedBases: [confirmed] }, '2026-07', 1, plan).base.netMinorUnits, 100000);
+});
+
+test('first known rate mid-period never invents the opening wage but permits a confirmed base', () => {
+  const source = { employment: { ...employment, leaveBalanceAsOf: '2026-07-15' }, rates: [{ ...rate, effectiveFrom: '2026-07-15' }] };
+  assert.equal(period({ profile: source }).reason, 'missing_rate');
+  const confirmed = confirmSimplePeriodBase(source, '2026-07', 1, {
+    netMinorUnits: 4200000, grossMinorUnits: 6300000, paidMinutes: 12000,
+  });
+  assert.equal(period({ profile: source, confirmedBases: [confirmed] }).base.netMinorUnits, 4200000);
+  assert.equal(period({ profile: source, confirmedBases: [confirmed], overtime: [overtime('old', '2026-07-14', 'extra', 60)] }).reason, 'missing_rate');
+  assert.equal(period({ profile: { ...source, rates: [{ ...source.rates[0], effectiveFrom: '2026-07-14' }] }, confirmedBases: [confirmed] }).reason, 'stale_period_base');
+  assert.equal(period({ profile: source, confirmedBases: [confirmed] }, '2026-06').reason, 'missing_rate');
 });

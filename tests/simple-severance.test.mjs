@@ -133,3 +133,14 @@ test('invalid inputs and monetary overflow fail closed', () => {
     /SEVERANCE_OVERFLOW/,
   );
 });
+
+
+test('fixed daily gross severance uses thirty daily wages plus monthly benefits, not planned shifts', () => {
+  const daily = { ...rate, unit: 'daily', netMinorUnits: 100000, grossMinorUnits: 150000, paidMonthlyMinutes: null, paidDailyMinutes: 450 };
+  const source = { ...profile, rates: [daily] };
+  const result = estimate({}, source);
+  assert.equal(result.dressedMonthlyGrossMinorUnits, 5000000);
+  assert.equal(result.grossMinorUnits, 50000000);
+  assert.equal(estimate({ compensationDaysPerYear: 60 }, source).grossMinorUnits, 73729870);
+  assert.equal(estimate({ monthlyBenefitsMinorUnits: null }, source).reason, 'benefits');
+});

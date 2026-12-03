@@ -290,6 +290,12 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
         />
       ) : null}
       {field('effectiveFrom', l('Bu ücretin geçerli olduğu ilk gün', 'Rate effective date'))}
+      <Muted>
+        {l(
+          'Bu ücret önceki günlerde de geçerliyse gerçek başlangıç tarihini seç. Önceki ücret bilinmiyorsa ilk dönem tutarını ayrıca teyit edebilirsin.',
+          'If this rate applied earlier, select its actual start date. If earlier pay is unknown, you can confirm the first period total separately.',
+        )}
+      </Muted>
       {field('weeklyHours', l('Haftalık çalışma saatin', 'Weekly work hours'), true)}
       <Heading>{l('İş ve izin bilgileri', 'Employment and leave')}</Heading>
       {field('startedOn', l('İşe giriş', 'Employment start'))}
@@ -410,8 +416,8 @@ function Summary({
       'A confirmed partial-period base is required.',
     ),
     missing_rate: l(
-      'Bu dönem için geçerli ücret bulunmuyor.',
-      'No known rate for this period.',
+      'Dönemin başındaki ücret bilinmiyor. Ücret tarihini veya dönem temel ücretini kontrol et.',
+      'The opening rate is unknown. Check the rate date or confirm the period base.',
     ),
     rate_transition: l(
       'Zam dönemi için teyitli temel ücret gerekli.',
@@ -528,6 +534,12 @@ function Summary({
         )}
         <Muted>
           {earnings.status === 'estimated' &&
+          earnings.basis === 'planned_partial_employment_not_payroll'
+            ? l(
+                'İşe girişten dönem sonuna kadar vardiya ve molalara göre tahmin. Ücretli dinlenme günleri dahil değildir.',
+                'Estimate from employment start to period end using shifts and breaks. Paid rest days are not included.',
+              )
+            : earnings.status === 'estimated' &&
           (earnings.basis === 'planned_schedule_not_payroll' ||
             earnings.basis === 'planned_daily_wages_not_payroll')
             ? l(
