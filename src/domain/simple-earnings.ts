@@ -120,7 +120,8 @@ export function estimateSimpleEarningsPeriod(
   const openingDate = partial ? profile.employment.startedOn : bounds.startDate;
   const openingRate = simplePayRateOn(profile, openingDate);
   const rate =
-    openingRate ?? profile.rates.find((row) => row.effectiveFrom > openingDate && inPeriod(row.effectiveFrom));
+    openingRate ??
+    profile.rates.find((row) => row.effectiveFrom > openingDate && inPeriod(row.effectiveFrom));
   if (!rate) return block(partial ? 'partial_employment_period' : 'missing_rate');
   const unknownOpening = openingRate === null;
   const transition = profile.rates.some(
@@ -146,7 +147,10 @@ export function estimateSimpleEarningsPeriod(
   if (automaticPartial && matchingPlan) {
     // Verify the complete dated plan before zeroing pre-employment days.
     try {
-      const checked = validateRecordedPeriodPlan({ ...matchingPlan, observedOn: bounds.startDate });
+      const checked = validateRecordedPeriodPlan({
+        ...matchingPlan,
+        observedOn: bounds.startDate,
+      });
       const dailyMinutes = Object.fromEntries(
         Object.entries(checked.dailyMinutes).map(([day, minutes]) => [
           day,
@@ -215,7 +219,9 @@ export function estimateSimpleEarningsPeriod(
       : 'planned_monthly_divisor_not_payroll';
   if ((partial || transition || unknownOpening) && !automaticPartial) {
     if (!confirmed)
-      return block(unknownOpening ? 'missing_rate' : partial ? 'partial_employment_period' : 'rate_transition');
+      return block(
+        unknownOpening ? 'missing_rate' : partial ? 'partial_employment_period' : 'rate_transition',
+      );
     if (confirmed.sourceSignature !== simplePeriodBaseSource(profile, periodKey, startDay))
       return block('stale_period_base');
     base = confirmed;
@@ -242,7 +248,9 @@ export function estimateSimpleEarningsPeriod(
     if (gross > MAX_MONEY) return block('amount_out_of_range');
     base = { netMinorUnits: Number(net), grossMinorUnits: Number(gross) };
     paidMinutes = minutes;
-    basis = automaticPartial ? 'planned_partial_employment_not_payroll' : 'planned_daily_wages_not_payroll';
+    basis = automaticPartial
+      ? 'planned_partial_employment_not_payroll'
+      : 'planned_daily_wages_not_payroll';
   } else if (rate.unit === 'hourly' && rate.paidMonthlyMinutes === null && matchingPlan) {
     if (
       !Number.isSafeInteger(matchingPlan.totalMinutes) ||
@@ -259,7 +267,9 @@ export function estimateSimpleEarningsPeriod(
         return block('deduction_exceeds_base');
     }
     paidMinutes = matchingPlan.totalMinutes;
-    basis = automaticPartial ? 'planned_partial_employment_not_payroll' : 'planned_schedule_not_payroll';
+    basis = automaticPartial
+      ? 'planned_partial_employment_not_payroll'
+      : 'planned_schedule_not_payroll';
     if (paidMinutes === 0) base = { netMinorUnits: 0, grossMinorUnits: 0 };
     else {
       const estimated = estimateSimpleMonthlyBase({ ...rate, paidMonthlyMinutes: paidMinutes });

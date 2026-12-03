@@ -142,7 +142,10 @@ export async function loadSimpleEarningsViewFromSources(
   const liveAllowed = current && canObservePeriodPlan(plans, date, startDay);
   // Use a stored period plan even for a rate with explicit monthly hours:
   // the period's full-day shortcut must not read today's changed template.
-  const needsProjection = rate?.paidMonthlyMinutes === null;
+  const firstKnownInPeriod = profile?.rates.find(
+    (row) => row.effectiveFrom >= openingDate && row.effectiveFrom < period.endExclusiveDate,
+  );
+  const needsProjection = (rate ?? firstKnownInPeriod)?.paidMonthlyMinutes === null;
   const plannedHours =
     liveAllowed && needsProjection && sources.readSchedule
       ? projectCurrentPlannedHours(await sources.readSchedule(), date, key, startDay)

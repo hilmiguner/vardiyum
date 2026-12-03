@@ -507,3 +507,36 @@ test('recorded monthly divisor remains stable after later break changes and allo
     { netDeltaMinorUnits: 58064, netTotalMinorUnits: 4616129 },
   );
 });
+
+
+test('mid-period new hire gets a shared plan estimate for a custom 26 to 25 pay period', async () => {
+  const hired = buildSimpleSetup(
+    {
+      ...draft,
+      startedOn: '2026-08-15',
+      effectiveFrom: '2026-08-15',
+      leaveBalanceAsOf: '2026-08-15',
+      unit: 'hourly',
+      net: '200',
+      gross: '300',
+      paidMonthlyHours: '',
+    },
+    '2026-08-20',
+  );
+  const value = { ...stored, inputs: { ...stored.inputs, profile: hired.profile } };
+  const schedule = {
+    pattern: { anchorDate: '2026-08-15', days: ['morning'] },
+    templates: DEFAULT_TEMPLATES.map((row) =>
+      row.id === 'morning' ? { ...row, breakMinutes: 30 } : row,
+    ),
+    overrides: {},
+    timeZone: 'Europe/Istanbul',
+  };
+  const sources = { ...source(26, value), readSchedule: async () => schedule };
+  const view = await loadSimpleEarningsViewFromSources('2026-08-20', sources);
+  assert.equal(view.period.periodKey, '2026-07');
+  assert.equal(view.report.earnings.basis, 'planned_partial_employment_not_payroll');
+  assert.equal(view.report.earnings.base.netMinorUnits, 11 * 150000);
+  const past = await loadSimpleEarningsViewFromSources('2026-09-01', sources, '2026-07');
+  assert.equal(past.report.earnings.reason, 'partial_employment_period');
+});

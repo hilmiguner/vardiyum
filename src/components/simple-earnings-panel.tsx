@@ -534,28 +534,28 @@ function Summary({
         )}
         <Muted>
           {earnings.status === 'estimated' &&
-          earnings.basis === 'planned_partial_employment_not_payroll'
+            earnings.basis === 'planned_partial_employment_not_payroll'
             ? l(
                 'İşe girişten dönem sonuna kadar vardiya ve molalara göre tahmin. Ücretli dinlenme günleri dahil değildir.',
                 'Estimate from employment start to period end using shifts and breaks. Paid rest days are not included.',
               )
             : earnings.status === 'estimated' &&
-          (earnings.basis === 'planned_schedule_not_payroll' ||
-            earnings.basis === 'planned_daily_wages_not_payroll')
-            ? l(
-                'Vardiya ve molalara göre tahmin. Ücretli dinlenme günleri dahil değildir.',
-                'Estimate from shifts and breaks. Paid rest days are not included.',
-              )
-            : earnings.status === 'estimated' &&
-                earnings.basis === 'planned_monthly_divisor_not_payroll'
+                (earnings.basis === 'planned_schedule_not_payroll' ||
+                  earnings.basis === 'planned_daily_wages_not_payroll')
               ? l(
-                  'Mesai ve kesintiler vardiya planına göre tahmin edilir.',
-                  'Overtime and deductions are estimated from the shift plan.',
+                  'Vardiya ve molalara göre tahmin. Ücretli dinlenme günleri dahil değildir.',
+                  'Estimate from shifts and breaks. Paid rest days are not included.',
                 )
-              : l(
-                  'Tahmini tutar; resmi bordro değildir.',
-                  'Estimated amount; not an official payslip.',
-                )}
+              : earnings.status === 'estimated' &&
+                  earnings.basis === 'planned_monthly_divisor_not_payroll'
+                ? l(
+                    'Mesai ve kesintiler vardiya planına göre tahmin edilir.',
+                    'Overtime and deductions are estimated from the shift plan.',
+                  )
+                : l(
+                    'Tahmini tutar; resmi bordro değildir.',
+                    'Estimated amount; not an official payslip.',
+                  )}
         </Muted>
       </Panel>
       {!compact || showLeave ? (
@@ -899,8 +899,8 @@ function PaySettingsForm({
           </Muted>
           <Muted>
             {l(
-              'Kısmi çalışma veya dönem içi ücret değişimi için işyerinden teyit edilen, mesai ve ücretsiz izin kesintisi öncesi temel tutarları gir. Gün sayısından otomatik oranlama yapılmaz.',
-              'Enter employer-confirmed base amounts before overtime and unpaid leave deductions. No automatic day proration.',
+              'Tüm dönem için işyerinden teyit edilen temel ücretleri gir. Mesai ve ücretsiz izin kesintisi dahil olmasın. Bilinmeyen ücret geçmişe uygulanmaz.',
+              'Enter employer-confirmed base pay for the whole period, before overtime and unpaid leave deductions. Unknown rates are not backfilled.',
             )}
           </Muted>
           {base ? (

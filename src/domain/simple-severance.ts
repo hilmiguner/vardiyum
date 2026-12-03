@@ -111,16 +111,16 @@ export function estimateSimpleSeverance(
   // Fixed contractual daily gross is a daily wage, not a variable piece-rate
   // average. Article 14 uses 30 days per year; do not multiply by the
   // number of planned shifts in the current payroll period.
-  const base = rate.unit === 'daily' ? null : estimateSimpleMonthlyBase(rate);
-  if (base && base.status !== 'estimated') return { status: 'blocked', reason: 'missing_paid_hours' };
+  let monthlyGross: bigint;
+  if (rate.unit === 'daily') {
+    monthlyGross = money(rate.grossMinorUnits) * 30n;
+  } else {
+    const base = estimateSimpleMonthlyBase(rate);
+    if (base.status !== 'estimated') return { status: 'blocked', reason: 'missing_paid_hours' };
+    monthlyGross = money(base.grossMinorUnits);
+  }
   if (benefits === null) return { status: 'blocked', reason: 'benefits' };
 
-  const monthlyGross =
-    rate.unit === 'daily'
-      ? money(rate.grossMinorUnits) * 30n
-      : base?.status === 'estimated'
-        ? money(base.grossMinorUnits)
-        : 0n;
   const dressed = monthlyGross + benefits;
   if (dressed > MAX_MONEY) throw new Error('SEVERANCE_OVERFLOW');
   const prior = date(anniversary(startedOn, anniversaryYear));
