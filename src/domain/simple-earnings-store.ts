@@ -26,6 +26,8 @@ import {
   type SimplePeriodBase,
 } from './simple-period-base.ts';
 
+import { canObservePeriodPlan, recordedPlanFor, validateRecordedPeriodPlan, type RecordedPeriodPlan } from './simple-planned-hours.ts';
+
 export const SIMPLE_EARNINGS_PREFIX = 'simple_earnings_v1:';
 const HEAD = SIMPLE_EARNINGS_PREFIX + 'head';
 export const SIMPLE_JOURNAL_MAX_EVENTS = 10_000;
@@ -57,6 +59,7 @@ export type SimpleEarningsChange =
     }
   | { kind: 'policy'; policy: SimplePolicyRevision }
   | { kind: 'confirm_period_base'; base: SimplePeriodBase }
+  | { kind: 'record_period_plan'; plan: RecordedPeriodPlan }
   | { kind: 'put_overtime'; entry: SimpleOvertimeEntry }
   | { kind: 'put_leave'; entry: SimpleLeaveEntry }
   | { kind: 'remove_overtime'; id: string }
@@ -223,6 +226,22 @@ function apply(
           (row) => row.periodKey !== base.periodKey || row.startDay !== base.startDay,
         ),
         base,
+      ];
+      break;
+    }
+    case 'record_period_plan': {
+      const plan = validateRecordedPeriodPlan(change.plan);
+      const plans = inputs.recordedPlans ?? [];
+      if (plan.observedOn < inputs.profile.employment.startedOn)
+        throw new Error('PLAN_BEFORE_EMPLOYMENT');
+      if (!canObservePeriodPlan(plans, plan.observedOn, plan.startDay))
+        throw new Error('HISTORICAL_PERIOD_PLAN_LOCKED');
+      const old = recordedPlanFor(plans, plan.periodKey, plan.startDay);
+      if (old && JSON.stringify(old.dailyMinutes) === JSON.stringify(plan.dailyMinutes))
+        throw new Error('DUPLICATE_PERIOD_PLAN');
+      inputs.recordedPlans = [
+        ...plans.filter((row) => row.periodKey !== plan.periodKey || row.startDay !== plan.startDay),
+        plan,
       ];
       break;
     }

@@ -1,4 +1,5 @@
 import { getDatabase } from './database';
+import type { SQLiteDatabase } from 'expo-sqlite';
 import { readDeviceTimeZone } from '../services/device-time-zone';
 import {
   DEFAULT_TEMPLATES,
@@ -37,7 +38,13 @@ interface OverrideRow {
 }
 
 export async function loadSchedule(): Promise<ShiftSchedule> {
-  const db = await getDatabase();
+  return loadScheduleFrom(await getDatabase());
+}
+
+/** Read from the caller's transaction so a plan snapshot cannot mix schedule revisions. */
+export async function loadScheduleFrom(
+  db: Pick<SQLiteDatabase, 'getFirstAsync' | 'getAllAsync'>,
+): Promise<ShiftSchedule> {
   const row = await db.getFirstAsync<PatternRow>(
     'SELECT anchor_date, timezone_id FROM shift_patterns WHERE id = ?',
     PRIMARY_ID,

@@ -9,7 +9,7 @@ import {
 } from './simple-pay-profile.ts';
 import type { HolidayPayPolicy, DeductionPolicy } from './simple-pay-policy.ts';
 import { calendarOrdinal, type ShiftSchedule } from './shift-engine.ts';
-import { projectCurrentPlannedHours, type SimplePlannedHours } from './simple-planned-hours.ts';
+import { canObservePeriodPlan, projectCurrentPlannedHours, recordedPlanFor, type SimplePlannedHours } from './simple-planned-hours.ts';
 
 export interface SimpleSetupDraft {
   birthDate: string;
@@ -109,6 +109,7 @@ export type SimpleEarningsView =
       period: ReturnType<typeof customPayPeriodBounds>;
       report: SimpleDashboardReport;
       plannedHours?: SimplePlannedHours | null;
+      planObservedOn?: string;
     };
 
 export async function loadSimpleEarningsViewFromSources(
@@ -130,12 +131,15 @@ export async function loadSimpleEarningsViewFromSources(
     .slice()
     .reverse()
     .find((row) => row.effectiveFrom <= period.startDate);
+  const plans = stored?.inputs.recordedPlans ?? [];
+  const recorded = recordedPlanFor(plans, key, startDay);
+  const current = key === payPeriodForDate(date, startDay);
+  const liveAllowed = current && canObservePeriodPlan(plans, date, startDay);
   const plannedHours =
-    rate &&
-    rate.paidMonthlyMinutes === null &&
-    sources.readSchedule &&
-    key === payPeriodForDate(date, startDay)
-      ? projectCurrentPlannedHours(await sources.readSchedule(), date, key, startDay)
+    rate && rate.paidMonthlyMinutes === null
+      ? liveAllowed && sources.readSchedule
+        ? projectCurrentPlannedHours(await sources.readSchedule(), date, key, startDay)
+        : recorded
       : null;
   if ((await sources.readStartDay()) !== startDay) throw new Error('STALE_PAY_PERIOD');
   if (stored === null) return { status: 'unconfigured', startDay };
@@ -144,6 +148,7 @@ export async function loadSimpleEarningsViewFromSources(
     stored,
     period,
     plannedHours,
+    ...(!liveAllowed && recorded && plannedHours ? { planObservedOn: recorded.observedOn } : {}),
     report: estimateSimpleDashboard(
       stored.inputs,
       date,

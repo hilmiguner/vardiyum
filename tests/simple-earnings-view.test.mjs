@@ -437,3 +437,37 @@ test('daily pay counts workdays and deducts a full shorter shift as one wage', a
   assert.equal(past.plannedHours, null);
   assert.equal(past.report.earnings.reason, 'missing_paid_hours');
 });
+
+test('historical hourly report uses recorded plan instead of revised current schedule', async () => {
+  const { nextPeriodPlan } = await import('../src/domain/simple-planned-hours.ts');
+  const schedule = {
+    pattern: { anchorDate: '2026-07-01', days: ['morning'] },
+    templates: DEFAULT_TEMPLATES.map((row) => row.id === 'morning' ? { ...row, breakMinutes: 30 } : row),
+    overrides: {},
+    timeZone: 'Europe/Istanbul',
+  };
+  const july = nextPeriodPlan([], schedule, '2026-07-31', 1);
+  const hourly = {
+    ...stored,
+    inputs: {
+      ...stored.inputs,
+      profile: {
+        ...stored.inputs.profile,
+        rates: [{ ...stored.inputs.profile.rates[0], unit: 'hourly', netMinorUnits: 20000, grossMinorUnits: 30000, paidMonthlyMinutes: null }],
+      },
+      recordedPlans: [july],
+      deductionPolicy: 'confirmed_paid_minutes',
+    },
+  };
+  const revised = { ...schedule, templates: schedule.templates.map((row) => row.id === 'morning' ? { ...row, breakMinutes: 60 } : row) };
+  const sources = { ...source(1, hourly), readSchedule: async () => revised };
+  const past = await loadSimpleEarningsViewFromSources('2026-08-02', sources, '2026-07');
+  assert.equal(past.planObservedOn, '2026-07-31');
+  assert.equal(past.report.earnings.total.netMinorUnits, 4650000);
+  assert.equal(past.plannedHours.totalMinutes, 31 * 450);
+  const current = await loadSimpleEarningsViewFromSources('2026-08-02', sources);
+  assert.equal(current.report.earnings.total.netMinorUnits, 4340000);
+  assert.equal(current.planObservedOn, undefined);
+  const unrelated = await loadSimpleEarningsViewFromSources('2026-08-02', source(26, hourly), '2026-07');
+  assert.equal(unrelated.plannedHours, null);
+});

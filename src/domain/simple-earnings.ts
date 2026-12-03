@@ -23,7 +23,7 @@ import {
   type SeveranceInput,
 } from './simple-severance.ts';
 import { calendarOrdinal } from './shift-engine.ts';
-import type { SimplePlannedHours } from './simple-planned-hours.ts';
+import type { RecordedPeriodPlan, SimplePlannedHours } from './simple-planned-hours.ts';
 import type { SimplePolicyRevision } from './simple-pay-policy.ts';
 import {
   simplePeriodBaseSource,
@@ -39,6 +39,7 @@ export interface SimpleEarningsInputs {
   readonly deductionPolicy: 'confirmed_paid_minutes' | null;
   readonly policyHistory?: readonly SimplePolicyRevision[];
   readonly confirmedBases?: readonly SimplePeriodBase[];
+  readonly recordedPlans?: readonly RecordedPeriodPlan[];
   readonly serviceReconciledThrough?: string;
 }
 

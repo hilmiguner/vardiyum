@@ -493,6 +493,11 @@ function Summary({
         <Muted>
           {view.period.startDate} – {view.period.endDateInclusive}
         </Muted>
+        {view.planObservedOn ? (
+          <Muted>
+            {l('Kaydedilmiş vardiya planı', 'Recorded shift plan')} · {view.planObservedOn}
+          </Muted>
+        ) : null}
         {earnings.status === 'estimated' ? (
           <>
             <Text style={{ color: c.text, fontSize: 30, fontWeight: '800' }}>
@@ -1297,14 +1302,20 @@ function ReadyEarnings({
     setEditor((old) => (old ? { ...old, draft: { ...old.draft, [field]: value } } : null));
   const draft = editor?.draft;
   const dayRate = selectedDate ? simplePayRateOn(stored.inputs.profile, selectedDate) : null;
+  const savedMinutes = selectedDate && view.planObservedOn
+    ? view.plannedHours?.dailyMinutes[selectedDate]
+    : undefined;
   const plannedFullDay =
-    period.periodKey === current && selectedTemplate
-      ? fullDayEntryDuration(selectedTemplate)
-      : null;
+    savedMinutes !== undefined && savedMinutes > 0
+      ? { hours: String(Math.floor(savedMinutes / 60)), minutes: String(savedMinutes % 60) }
+      : !view.planObservedOn && period.periodKey === current && selectedTemplate
+        ? fullDayEntryDuration(selectedTemplate)
+        : null;
   const dailyMinutes = dayRate?.unit === 'daily' ? dayRate.paidDailyMinutes : undefined;
   const fullDay =
     plannedFullDay ??
-    (period.periodKey === current &&
+    (!view.planObservedOn &&
+    period.periodKey === current &&
     selectedTemplate?.isRestDay &&
     draft?.type === 'overtime' &&
     dailyMinutes
