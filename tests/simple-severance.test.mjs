@@ -150,3 +150,16 @@ test('fixed daily gross severance uses thirty daily wages plus monthly benefits,
   assert.equal(estimate({ compensationDaysPerYear: 60 }, source).grossMinorUnits, 73729870);
   assert.equal(estimate({ monthlyBenefitsMinorUnits: null }, source).reason, 'benefits');
 });
+
+test('unknown gross and unknown hire date never become a severance entitlement estimate', () => {
+  const unknownGross = {
+    ...profile,
+    rates: [{ ...rate, grossMinorUnits: rate.netMinorUnits, grossKnown: false }],
+  };
+  assert.equal(estimate({}, unknownGross).reason, 'missing_gross');
+  const unknownStart = {
+    ...profile,
+    employment: { ...profile.employment, startedOnKnown: false, birthDate: null },
+  };
+  assert.equal(estimate({}, unknownStart).reason, 'service_history');
+});
