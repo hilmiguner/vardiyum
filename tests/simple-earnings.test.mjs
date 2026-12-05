@@ -110,12 +110,12 @@ test('hourly base uses confirmed full paid minutes and unpaid minutes are subtra
   );
 });
 
-test('monthly base without divisor is ready until an adjustment requires it', () => {
+test('monthly base without divisor estimates adjustments using the 225-hour fallback', () => {
   const source = { ...profile, rates: [{ ...rate, paidMonthlyMinutes: null }] };
   assert.equal(period({ profile: source }).total.netMinorUnits, 4_500_000);
   assert.equal(
-    period({ profile: source, overtime: [overtime('a', '2026-07-02', 'extra', 60)] }).reason,
-    'missing_paid_hours',
+    period({ profile: source, overtime: [overtime('a', '2026-07-02', 'extra', 60)] }).total.netMinorUnits,
+    4_530_000,
   );
 });
 
@@ -140,7 +140,7 @@ test('raise on period start changes only subsequent full periods', () => {
   };
   assert.equal(period({ profile: source }, '2026-06', 26).total.netMinorUnits, 4_500_000);
   assert.equal(period({ profile: source }, '2026-07', 26).total.netMinorUnits, 5_000_000);
-  assert.equal(period({ profile: source }).reason, 'rate_transition');
+  assert.equal(period({ profile: source }).total.netMinorUnits, 4_596_774);
 });
 
 test('partial employment and unknown opening rates never invent a full salary', () => {
@@ -148,7 +148,7 @@ test('partial employment and unknown opening rates never invent a full salary', 
     employment: { ...employment, startedOn: '2026-07-15', leaveBalanceAsOf: '2026-07-15' },
     rates: [{ ...rate, effectiveFrom: '2026-07-15' }],
   };
-  assert.equal(period({ profile: source }).reason, 'partial_employment_period');
+  assert.equal(period({ profile: source }).total.netMinorUnits, 2_467_742);
   assert.equal(period({}, '2025-12').reason, 'missing_rate');
 });
 
@@ -281,7 +281,7 @@ test('first known rate mid-period never invents the opening wage but permits a c
     employment: { ...employment, leaveBalanceAsOf: '2026-07-15' },
     rates: [{ ...rate, effectiveFrom: '2026-07-15' }],
   };
-  assert.equal(period({ profile: source }).reason, 'missing_rate');
+  assert.equal(period({ profile: source }).total.netMinorUnits, 2_467_742);
   const confirmed = confirmSimplePeriodBase(source, '2026-07', 1, {
     netMinorUnits: 4200000,
     grossMinorUnits: 6300000,
@@ -303,11 +303,45 @@ test('first known rate mid-period never invents the opening wage but permits a c
     period({
       profile: { ...source, rates: [{ ...source.rates[0], effectiveFrom: '2026-07-14' }] },
       confirmedBases: [confirmed],
-    }).reason,
-    'stale_period_base',
+    }).total.netMinorUnits,
+    2_612_903,
   );
   assert.equal(
     period({ profile: source, confirmedBases: [confirmed] }, '2026-06').reason,
     'missing_rate',
   );
+});
+
+test('transition automatically weights monthly rates by the current or recorded shift plan', () => {
+  const dailyMinutes = Object.fromEntries(
+    Array.from({ length: 31 }, (_, i) => [
+      '2026-07-' + String(i + 1).padStart(2, '0'),
+      i < 14 ? 420 : 0,
+    ]),
+  );
+  const plan = { periodKey: '2026-07', startDay: 1, dailyMinutes, totalMinutes: 14 * 420 };
+  const source = {
+    ...profile,
+    rates: [rate, { ...rate, effectiveFrom: '2026-07-15', netMinorUnits: 5_400_000, grossMinorUnits: 8_100_000 }],
+  };
+  const result = estimateSimpleEarningsPeriod({ ...input, profile: source }, '2026-07', 1, plan);
+  assert.equal(result.basis, 'automatic_transition_not_payroll');
+  assert.equal(result.total.netMinorUnits, 4_500_000);
+});
+
+test('mixed hourly and daily rates estimate from plan without a mandatory confirmation', () => {
+  const dailyMinutes = Object.fromEntries(
+    Array.from({ length: 31 }, (_, i) => ['2026-07-' + String(i + 1).padStart(2, '0'), 420]),
+  );
+  const plan = { periodKey: '2026-07', startDay: 1, dailyMinutes, totalMinutes: 31 * 420 };
+  const source = {
+    ...profile,
+    rates: [
+      { ...rate, unit: 'hourly', netMinorUnits: 20000, grossMinorUnits: 30000, paidMonthlyMinutes: null },
+      { ...rate, effectiveFrom: '2026-07-15', unit: 'daily', netMinorUnits: 150000, grossMinorUnits: 220000, paidMonthlyMinutes: null, paidDailyMinutes: 420 },
+    ],
+  };
+  const result = estimateSimpleEarningsPeriod({ ...input, profile: source }, '2026-07', 1, plan);
+  assert.equal(result.basis, 'automatic_transition_not_payroll');
+  assert.equal(result.total.netMinorUnits, 14 * 7 * 20000 + 17 * 150000);
 });

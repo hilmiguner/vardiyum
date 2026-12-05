@@ -268,7 +268,7 @@ test('lookalike namespace is not read or changed', async (t) => {
   );
 });
 
-test('midperiod raise requires confirmed base and prices overtime at each dated rate', async (t) => {
+test('midperiod raise estimates automatically and preserves optional confirmed base and dated overtime', async (t) => {
   const db = fixture(t);
   await appendSimpleEarningsChange(store(db), 0, setup);
   const raised = await appendSimpleEarningsChange(store(db), 1, {
@@ -281,8 +281,8 @@ test('midperiod raise requires confirmed base and prices overtime at each dated 
     },
   });
   assert.equal(
-    estimateSimpleEarningsPeriod(raised.inputs, '2026-07', 1).reason,
-    'rate_transition',
+    estimateSimpleEarningsPeriod(raised.inputs, '2026-07', 1).total.netMinorUnits,
+    4_993_548,
   );
   const base = confirmSimplePeriodBase(raised.inputs.profile, '2026-07', 1, {
     netMinorUnits: 4_950_000,
@@ -360,8 +360,8 @@ test('new overlapping rate invalidates old confirmation but a later period raise
     rate: { ...rate, effectiveFrom: '2026-07-20' },
   });
   assert.equal(
-    estimateSimpleEarningsPeriod(overlap.inputs, '2026-07', 1).reason,
-    'stale_period_base',
+    estimateSimpleEarningsPeriod(overlap.inputs, '2026-07', 1).basis,
+    'automatic_transition_not_payroll',
   );
   const next = confirmSimplePeriodBase(overlap.inputs.profile, '2026-07', 1, base);
   await appendSimpleEarningsChange(store(db), 4, { kind: 'confirm_period_base', base: next });
@@ -938,8 +938,8 @@ test('correcting a rate invalidates a dependent confirmed transition base', asyn
     ),
   );
   assert.equal(
-    estimateSimpleEarningsPeriod(saved.inputs, '2026-07', 1).reason,
-    'stale_period_base',
+    estimateSimpleEarningsPeriod(saved.inputs, '2026-07', 1).basis,
+    'automatic_transition_not_payroll',
   );
 });
 

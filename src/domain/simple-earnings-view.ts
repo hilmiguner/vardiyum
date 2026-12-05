@@ -150,7 +150,14 @@ export async function loadSimpleEarningsViewFromSources(
   const firstKnownInPeriod = profile?.rates.find(
     (row) => row.effectiveFrom >= openingDate && row.effectiveFrom < period.endExclusiveDate,
   );
-  const needsProjection = (rate ?? firstKnownInPeriod)?.paidMonthlyMinutes === null;
+  const needsProjection =
+    (rate ?? firstKnownInPeriod)?.paidMonthlyMinutes === null ||
+    (profile !== undefined &&
+      (openingDate > period.startDate ||
+        rate === undefined ||
+        profile.rates.some(
+          (row) => row.effectiveFrom > openingDate && row.effectiveFrom < period.endExclusiveDate,
+        )));
   const plannedHours =
     liveAllowed && needsProjection && sources.readSchedule
       ? projectCurrentPlannedHours(await sources.readSchedule(), date, key, startDay)

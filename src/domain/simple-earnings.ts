@@ -16,13 +16,14 @@ import {
   simplePayRateOn,
   validateSimplePayProfile,
   type SimplePayProfile,
+  type SimplePayRate,
 } from './simple-pay-profile.ts';
 import {
   estimateSimpleSeverance,
   type SeveranceEstimate,
   type SeveranceInput,
 } from './simple-severance.ts';
-import { calendarOrdinal } from './shift-engine.ts';
+import { addCalendarDays, calendarOrdinal } from './shift-engine.ts';
 import {
   validateRecordedPeriodPlan,
   type RecordedPeriodPlan,
@@ -65,7 +66,9 @@ type EstimateBasis =
   | 'planned_schedule_not_payroll'
   | 'planned_monthly_divisor_not_payroll'
   | 'planned_daily_wages_not_payroll'
-  | 'planned_partial_employment_not_payroll';
+  | 'planned_partial_employment_not_payroll'
+  | 'automatic_transition_not_payroll'
+  | 'estimated_monthly_divisor_not_payroll';
 
 export type SimpleEarningsReport =
   | { status: 'blocked'; reason: BlockReason; periodKey: string; startDay: number }
@@ -91,12 +94,62 @@ export interface SimpleDashboardReport {
 
 const MAX_MONEY = 1_000_000_000_000n;
 
+/** Approximate pay only: no payroll, tax or inferred actual work. */
+const DEFAULT_MONTHLY_MINUTES = 225 * 60;
+
+/** One complete plan when available, otherwise calendar-day weights for monthly pay. */
+function automaticPeriodBase(
+  rates: readonly SimplePayRate[],
+  start: string,
+  end: string,
+  openingDate: string,
+  plan: SimplePlannedHours | null,
+): { base: SimpleOvertimeAmount; paidMinutes: number } | null {
+  const days = calendarOrdinal(end) - calendarOrdinal(start);
+  const usePlanWeights = plan !== null && plan.totalMinutes > 0;
+  const weights = usePlanWeights ? plan.totalMinutes : days;
+  const denominator = BigInt(weights) * 60n;
+  let net = 0n;
+  let gross = 0n;
+  let paid = 0n;
+  let cursor = -1;
+  for (let day = start; day < end; day = addCalendarDays(day, 1)) {
+    while (cursor + 1 < rates.length && rates[cursor + 1].effectiveFrom <= day) cursor++;
+    if (day < openingDate || cursor < 0) continue;
+    const rate = rates[cursor];
+    const minutes = plan?.dailyMinutes[day] ?? 0;
+    const weight = BigInt(usePlanWeights ? minutes : 1);
+    let factor: bigint;
+    if (rate.unit === 'daily') {
+      if (!plan) return null;
+      factor = minutes > 0 ? denominator : 0n;
+      paid += BigInt(minutes) * BigInt(weights);
+    } else if (rate.unit === 'hourly' && rate.paidMonthlyMinutes === null) {
+      if (!plan) return null;
+      factor = BigInt(minutes) * BigInt(weights);
+      paid += BigInt(minutes) * BigInt(weights);
+    } else {
+      const monthly = rate.paidMonthlyMinutes ?? (plan?.totalMinutes || DEFAULT_MONTHLY_MINUTES);
+      factor = rate.unit === 'monthly' ? weight * 60n : weight * BigInt(monthly);
+      paid += weight * BigInt(monthly);
+    }
+    net += BigInt(rate.netMinorUnits) * factor;
+    gross += BigInt(rate.grossMinorUnits) * factor;
+  }
+  const round = (value: bigint, divisor: bigint) => (value + divisor / 2n) / divisor;
+  const n = round(net, denominator);
+  const g = round(gross, denominator);
+  const m = round(paid, BigInt(weights));
+  if (n < 0n || g < n || g > MAX_MONEY || m > BigInt(31 * 1440)) return null;
+  return {
+    base: { netMinorUnits: Number(n), grossMinorUnits: Number(g) },
+    paidMinutes: Number(m),
+  };
+}
+
 /**
- * Full agreed period estimate, with explicitly entered period records only.
- * No legacy work, statutory tax calculation or severance.
- * A new hire with a single known hourly/daily rate may use the dated plan
- * from employment start. Monthly salary, unknown rates and mixed rates
- * require confirmation instead of guessed calendar-day proration.
+ * Current/recorded plan estimates dated earnings. Valid explicit overrides
+ * retain priority; unknown earlier rates are never backfilled.
  */
 export function estimateSimpleEarningsPeriod(
   input: SimpleEarningsInputs,
@@ -137,58 +190,40 @@ export function estimateSimpleEarningsPeriod(
     plannedHours?.periodKey === periodKey && plannedHours.startDay === startDay
       ? plannedHours
       : null;
-  const automaticPartial =
-    partial &&
-    !unknownOpening &&
-    !transition &&
-    !confirmed &&
-    matchingPlan !== null &&
-    (rate.unit === 'daily' || (rate.unit === 'hourly' && rate.paidMonthlyMinutes === null));
-  if (automaticPartial && matchingPlan) {
-    // Verify the complete dated plan before zeroing pre-employment days.
+  if (matchingPlan) {
     try {
-      const checked = validateRecordedPeriodPlan({
-        ...matchingPlan,
-        observedOn: bounds.startDate,
-      });
-      const dailyMinutes = Object.fromEntries(
-        Object.entries(checked.dailyMinutes).map(([day, minutes]) => [
-          day,
-          day < openingDate ? 0 : minutes,
-        ]),
-      );
-      matchingPlan = {
-        periodKey,
-        startDay,
-        dailyMinutes,
-        totalMinutes: Object.values(dailyMinutes).reduce((sum, minutes) => sum + minutes, 0),
-      };
+      matchingPlan = validateRecordedPeriodPlan({ ...matchingPlan, observedOn: bounds.startDate });
     } catch {
       return block('amount_out_of_range');
     }
   }
-  const estimatedDivisor =
-    !partial &&
-    !transition &&
-    rate.unit === 'monthly' &&
-    rate.paidMonthlyMinutes === null &&
-    matchingPlan &&
-    matchingPlan.totalMinutes > 0 &&
-    Number.isSafeInteger(matchingPlan.totalMinutes) &&
-    matchingPlan.totalMinutes <= 31 * 1440
-      ? matchingPlan.totalMinutes
+  const specialPeriod = partial || transition || unknownOpening;
+  const validConfirmed =
+    confirmed && confirmed.sourceSignature === simplePeriodBaseSource(profile, periodKey, startDay)
+      ? confirmed
       : null;
-  const adjustmentProfile =
-    estimatedDivisor === null
-      ? profile
-      : {
-          ...profile,
-          rates: profile.rates.map((row) =>
-            row.effectiveFrom === rate.effectiveFrom
-              ? { ...row, paidMonthlyMinutes: estimatedDivisor }
-              : row,
-          ),
-        };
+  const autoBase =
+    specialPeriod && !validConfirmed
+      ? automaticPeriodBase(profile.rates, bounds.startDate, bounds.endExclusiveDate, openingDate, matchingPlan)
+      : null;
+  // Use the agreed monthly divisor when known; otherwise the period plan,
+  // or a clearly approximate 225-hour fallback. Never persist the fallback.
+  const estimatedDivisor = matchingPlan?.totalMinutes || DEFAULT_MONTHLY_MINUTES;
+  const usesEstimatedDivisor = profile.rates.some(
+    (row) =>
+      row.unit === 'monthly' &&
+      row.paidMonthlyMinutes === null &&
+      row.effectiveFrom < bounds.endExclusiveDate &&
+      (row === rate || row.effectiveFrom >= openingDate),
+  );
+  const adjustmentProfile = {
+    ...profile,
+    rates: profile.rates.map((row) =>
+      row.unit === 'monthly' && row.paidMonthlyMinutes === null
+        ? { ...row, paidMonthlyMinutes: estimatedDivisor }
+        : row,
+    ),
+  };
   // Daily wages require the selected period's own schedule, not today's
   // schedule reconstructed for an earlier month.
   if (!partial && !transition && rate.unit === 'daily' && !matchingPlan)
@@ -212,25 +247,28 @@ export function estimateSimpleEarningsPeriod(
   );
 
   let base: SimpleOvertimeAmount;
-  let paidMinutes = estimatedDivisor ?? rate.paidMonthlyMinutes;
-  let basis: EstimateBasis =
-    estimatedDivisor === null
-      ? 'full_period_known_rates_not_payroll'
-      : 'planned_monthly_divisor_not_payroll';
-  if ((partial || transition || unknownOpening) && !automaticPartial) {
-    if (!confirmed)
-      return block(
-        unknownOpening
-          ? 'missing_rate'
-          : partial
-            ? 'partial_employment_period'
-            : 'rate_transition',
-      );
-    if (confirmed.sourceSignature !== simplePeriodBaseSource(profile, periodKey, startDay))
-      return block('stale_period_base');
-    base = confirmed;
-    paidMinutes = confirmed.paidMinutes;
-    basis = 'confirmed_period_base_not_payroll';
+  let paidMinutes = rate.paidMonthlyMinutes ?? (rate.unit === 'monthly' ? estimatedDivisor : null);
+  let basis: EstimateBasis = usesEstimatedDivisor
+    ? matchingPlan?.totalMinutes
+      ? 'planned_monthly_divisor_not_payroll'
+      : 'estimated_monthly_divisor_not_payroll'
+    : 'full_period_known_rates_not_payroll';
+  if (specialPeriod) {
+    if (validConfirmed) {
+      base = validConfirmed;
+      paidMinutes = validConfirmed.paidMinutes;
+      basis = 'confirmed_period_base_not_payroll';
+    } else if (autoBase) {
+      base = autoBase.base;
+      paidMinutes = autoBase.paidMinutes;
+      basis =
+        partial && !unknownOpening && !transition && matchingPlan &&
+        (rate.unit === 'daily' || (rate.unit === 'hourly' && rate.paidMonthlyMinutes === null))
+          ? 'planned_partial_employment_not_payroll'
+          : 'automatic_transition_not_payroll';
+    } else {
+      return block(confirmed ? 'stale_period_base' : 'missing_paid_hours');
+    }
   } else if (rate.unit === 'daily' && matchingPlan) {
     let days = 0;
     let minutes = 0;
@@ -253,9 +291,7 @@ export function estimateSimpleEarningsPeriod(
     if (gross > MAX_MONEY) return block('amount_out_of_range');
     base = { netMinorUnits: Number(net), grossMinorUnits: Number(gross) };
     paidMinutes = minutes;
-    basis = automaticPartial
-      ? 'planned_partial_employment_not_payroll'
-      : 'planned_daily_wages_not_payroll';
+    basis = 'planned_daily_wages_not_payroll';
   } else if (rate.unit === 'hourly' && rate.paidMonthlyMinutes === null && matchingPlan) {
     if (
       !Number.isSafeInteger(matchingPlan.totalMinutes) ||
@@ -272,9 +308,7 @@ export function estimateSimpleEarningsPeriod(
         return block('deduction_exceeds_base');
     }
     paidMinutes = matchingPlan.totalMinutes;
-    basis = automaticPartial
-      ? 'planned_partial_employment_not_payroll'
-      : 'planned_schedule_not_payroll';
+    basis = 'planned_schedule_not_payroll';
     if (paidMinutes === 0) base = { netMinorUnits: 0, grossMinorUnits: 0 };
     else {
       const estimated = estimateSimpleMonthlyBase({ ...rate, paidMonthlyMinutes: paidMinutes });
@@ -286,7 +320,7 @@ export function estimateSimpleEarningsPeriod(
     if (estimated.status !== 'estimated') return block('missing_paid_hours');
     base = estimated;
   }
-  if (estimatedDivisor !== null && matchingPlan) {
+  if (usesEstimatedDivisor && matchingPlan && matchingPlan.totalMinutes > 0) {
     for (const row of input.leave) {
       if (
         inPeriod(row.date) &&
