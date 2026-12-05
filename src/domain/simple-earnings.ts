@@ -214,7 +214,7 @@ export function estimateSimpleEarningsPeriod(
       row.unit === 'monthly' &&
       row.paidMonthlyMinutes === null &&
       row.effectiveFrom < bounds.endExclusiveDate &&
-      (row === rate || row.effectiveFrom >= openingDate),
+      (row.effectiveFrom === rate.effectiveFrom || row.effectiveFrom >= openingDate),
   );
   const adjustmentProfile = {
     ...profile,

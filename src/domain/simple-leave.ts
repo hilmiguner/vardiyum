@@ -150,6 +150,9 @@ export function estimateAnnualLeaveBalance(
   if (asOf < checked.leaveBalanceAsOf)
     return { status: 'blocked', reason: 'before_opening_balance' };
   if (
+    checked.openingBalanceKnown === false ||
+    checked.startedOnKnown === false ||
+    checked.birthDate === null ||
     continuousQualifyingServiceConfirmed !== true ||
     rows.some(
       (row) =>
@@ -216,7 +219,7 @@ export function recordedAnnualLeaveBalance(
   const checked = validateSimpleEmployment(employment);
   checkDate(asOf);
   const rows = validateEntries(checked, entries);
-  if (!checked.openingDayEntriesExcluded || asOf < checked.leaveBalanceAsOf) return null;
+  if (checked.openingBalanceKnown === false || !checked.openingDayEntriesExcluded || asOf < checked.leaveBalanceAsOf) return null;
   const used = rows.filter(
     (row) =>
       row.kind === 'annual' && afterOpeningBalance(checked, row.date) && row.date <= asOf,

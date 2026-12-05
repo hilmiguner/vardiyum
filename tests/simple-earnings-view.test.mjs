@@ -65,7 +65,6 @@ test('setup draft uses exact kurus and decimal hours without guessed divisor', (
 test('invalid hours, dates, negative balances or gross below net cannot save', () => {
   for (const change of [
     { weeklyHours: '37.01' },
-    { weeklyHours: '' },
     { net: '1.000,00' },
     { gross: '100' },
     { remainingDays: '-1' },
@@ -322,7 +321,7 @@ test('monthly fixed base stays unchanged when the current schedule supplies an e
   const past = await loadSimpleEarningsViewFromSources('2026-07-25', sources, '2026-06');
   assert.equal(past.plannedHours, null);
   assert.equal(past.report.earnings.total.netMinorUnits, 4500000);
-  assert.equal(past.report.earnings.basis, 'full_period_known_rates_not_payroll');
+  assert.equal(past.report.earnings.basis, 'estimated_monthly_divisor_not_payroll');
 });
 
 test('new setup on today enables independent annual leave preview even without service confirmation', () => {
@@ -583,4 +582,27 @@ test('mid-period new hire gets a shared plan estimate for a custom 26 to 25 pay 
   assert.equal(view.report.earnings.base.netMinorUnits, 11 * 150000);
   const past = await loadSimpleEarningsViewFromSources('2026-09-01', sources, '2026-07');
   assert.equal(past.report.earnings.reason, 'partial_employment_period');
+});
+
+test('minimal setup requires only the net wage and keeps missing personal facts explicit', () => {
+  const result = buildSimpleSetup(
+    {
+      ...draft,
+      birthDate: '', startedOn: '', effectiveFrom: '', remainingDays: '',
+      gross: '', weeklyHours: '', paidMonthlyHours: '', serviceConfirmed: false,
+      benefits: '', leaveBalanceAsOf: '2026-07-25',
+      holidayPolicy: 'double_additional', deductionPolicy: 'confirmed_paid_minutes',
+    },
+    '2026-07-25',
+    true,
+    26,
+  );
+  assert.equal(result.profile.employment.startedOn, '2026-06-26');
+  assert.equal(result.profile.employment.startedOnKnown, false);
+  assert.equal(result.profile.employment.birthDate, null);
+  assert.equal(result.profile.employment.openingBalanceKnown, false);
+  assert.equal(result.profile.rates[0].grossKnown, false);
+  assert.equal(result.profile.rates[0].paidMonthlyMinutes, null);
+  assert.equal(result.profile.rates[0].netMinorUnits, 4500000);
+  assert.equal(result.severance.qualifyingServiceConfirmed, false);
 });

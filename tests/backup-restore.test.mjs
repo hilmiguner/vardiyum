@@ -694,8 +694,8 @@ test('AES-GCM v8 preserves corrections, dated policies, stale and renewed base c
     ),
   );
   assert.equal(
-    estimateSimpleEarningsPeriod(saved.inputs, '2026-11', 1).reason,
-    'stale_period_base',
+    estimateSimpleEarningsPeriod(saved.inputs, '2026-11', 1).basis,
+    'automatic_transition_not_payroll',
   );
   saved = await appendSimpleEarningsChange(store, saved.revision, {
     kind: 'confirm_period_base',

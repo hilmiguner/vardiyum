@@ -10,6 +10,8 @@ export interface SimplePayRate {
   readonly agreement: SimplePayAgreement;
   readonly netMinorUnits: number;
   readonly grossMinorUnits: number;
+  /** False: internal net-equivalent placeholder, never a known gross wage. */
+  readonly grossKnown?: false;
   readonly weeklyMinutes: number;
   /** Explicit agreed paid monthly hours; null means not confirmed. */
   readonly paidMonthlyMinutes: number | null;
@@ -18,11 +20,15 @@ export interface SimplePayRate {
 }
 
 export interface SimpleEmployment {
-  readonly birthDate: string;
+  readonly birthDate: string | null;
   readonly startedOn: string;
+  /** False: startedOn is the first tracked date, not a confirmed hire date. */
+  readonly startedOnKnown?: false;
   /** Balance already includes grants and usage through this date. */
   readonly leaveBalanceAsOf: string;
   readonly remainingAnnualLeaveDays: number;
+  /** False: no opening balance supplied; zero is a placeholder. */
+  readonly openingBalanceKnown?: false;
   /** New setup: recorded balance precedes any same-day entries added in the app. */
   readonly openingDayEntriesExcluded?: true;
   /** Optional more generous contractual annual entitlement. */
@@ -57,19 +63,28 @@ function date(value: string): string {
 }
 
 export function validateSimpleEmployment(value: SimpleEmployment): SimpleEmployment {
-  const birthDate = date(value.birthDate);
+  const birthDate = value.birthDate === null ? null : date(value.birthDate);
   const startedOn = date(value.startedOn);
   const leaveBalanceAsOf = date(value.leaveBalanceAsOf);
-  if (birthDate >= startedOn || startedOn > leaveBalanceAsOf)
+  if ((birthDate !== null && birthDate >= startedOn) || startedOn > leaveBalanceAsOf)
     throw new Error('INVALID_EMPLOYMENT_DATES');
 
   if (value.openingDayEntriesExcluded !== undefined && value.openingDayEntriesExcluded !== true)
     throw new Error('INVALID_OPENING_LEAVE_BASIS');
 
+  if (
+    (value.startedOnKnown !== undefined && value.startedOnKnown !== false) ||
+    (value.openingBalanceKnown !== undefined && value.openingBalanceKnown !== false) ||
+    (value.openingBalanceKnown === false && value.remainingAnnualLeaveDays !== 0)
+  )
+    throw new Error('INVALID_OPTIONAL_EMPLOYMENT_DATA');
+
   return {
     birthDate,
     startedOn,
+    ...(value.startedOnKnown === false ? { startedOnKnown: false as const } : {}),
     leaveBalanceAsOf,
+    ...(value.openingBalanceKnown === false ? { openingBalanceKnown: false as const } : {}),
     ...(value.openingDayEntriesExcluded === true
       ? { openingDayEntriesExcluded: true as const }
       : {}),
@@ -95,6 +110,9 @@ export function validateSimplePayRate(value: SimplePayRate): SimplePayRate {
   const net = integer(value.netMinorUnits, 1, MAX_MONEY, 'INVALID_NET_RATE');
   const gross = integer(value.grossMinorUnits, 1, MAX_MONEY, 'INVALID_GROSS_RATE');
   if (net > gross) throw new Error('NET_RATE_EXCEEDS_GROSS');
+  if ((value.grossKnown !== undefined && value.grossKnown !== false) ||
+      (value.grossKnown === false && net !== gross))
+    throw new Error('INVALID_UNKNOWN_GROSS');
   if (value.unit === 'daily' && value.paidMonthlyMinutes !== null)
     throw new Error('INVALID_DAILY_MONTHLY_MINUTES');
   if (value.unit !== 'daily' && value.paidDailyMinutes !== undefined)
@@ -106,6 +124,7 @@ export function validateSimplePayRate(value: SimplePayRate): SimplePayRate {
     agreement: value.agreement,
     netMinorUnits: net,
     grossMinorUnits: gross,
+    ...(value.grossKnown === false ? { grossKnown: false as const } : {}),
     weeklyMinutes: integer(value.weeklyMinutes, 1, 7 * 24 * 60, 'INVALID_WEEKLY_MINUTES'),
     ...(value.unit === 'daily'
       ? { paidDailyMinutes: integer(value.paidDailyMinutes!, 1, 1440, 'INVALID_DAILY_MINUTES') }

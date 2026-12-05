@@ -31,7 +31,7 @@ export interface SeveranceInput {
 export type SeveranceEstimate =
   | {
       status: 'blocked';
-      reason: 'service_history' | 'missing_rate' | 'missing_paid_hours' | 'benefits' | 'cap';
+      reason: 'service_history' | 'missing_rate' | 'missing_paid_hours' | 'missing_gross' | 'benefits' | 'cap';
     }
   | { status: 'not_eligible'; reason: 'under_one_year' | 'termination' }
   | {
@@ -94,7 +94,7 @@ export function estimateSimpleSeverance(
     input.monthlyBenefitsMinorUnits === null ? null : money(input.monthlyBenefitsMinorUnits);
   if (input.termination === 'not_qualifying')
     return { status: 'not_eligible', reason: 'termination' };
-  if (input.qualifyingServiceConfirmed !== true)
+  if (checked.employment.startedOnKnown === false || input.qualifyingServiceConfirmed !== true)
     return { status: 'blocked', reason: 'service_history' };
 
   const year = Number(input.asOf.slice(0, 4));
@@ -108,6 +108,7 @@ export function estimateSimpleSeverance(
   if (!cap) return { status: 'blocked', reason: 'cap' };
   const rate = simplePayRateOn(checked, input.asOf);
   if (!rate) return { status: 'blocked', reason: 'missing_rate' };
+  if (rate.grossKnown === false) return { status: 'blocked', reason: 'missing_gross' };
   // Fixed contractual daily gross is a daily wage, not a variable piece-rate
   // average. Article 14 uses 30 days per year; do not multiply by the
   // number of planned shifts in the current payroll period.

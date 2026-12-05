@@ -56,33 +56,43 @@ export function buildSimpleSetup(
   draft: SimpleSetupDraft,
   today: string,
   newOpeningBalance = false,
+  startDay = 1,
 ): SimpleSetup {
   calendarOrdinal(today);
   if (newOpeningBalance && draft.leaveBalanceAsOf.trim() !== today)
     throw new Error('INVALID_OPENING_LEAVE_BASIS');
+  const periodStart = customPayPeriodBounds(payPeriodForDate(today, startDay), startDay).startDate;
+  const startedOn = draft.startedOn.trim();
+  const effectiveFrom = draft.effectiveFrom.trim() || startedOn || periodStart;
+  const net = parseMoneyMinor(draft.net);
+  const grossKnown = draft.gross.trim() !== '';
+  const balanceKnown = draft.remainingDays.trim() !== '';
   const profile = validateSimplePayProfile({
     employment: {
-      birthDate: draft.birthDate.trim(),
-      startedOn: draft.startedOn.trim(),
+      birthDate: draft.birthDate.trim() || null,
+      startedOn: startedOn || effectiveFrom,
+      ...(!startedOn ? { startedOnKnown: false as const } : {}),
+      ...(!balanceKnown ? { openingBalanceKnown: false as const } : {}),
       leaveBalanceAsOf: draft.leaveBalanceAsOf.trim(),
       ...(newOpeningBalance ? { openingDayEntriesExcluded: true as const } : {}),
-      remainingAnnualLeaveDays: whole(draft.remainingDays),
+      remainingAnnualLeaveDays: balanceKnown ? whole(draft.remainingDays) : 0,
       annualLeaveDaysOverride: draft.annualOverride.trim() ? whole(draft.annualOverride) : null,
     },
     rates: [
       {
-        effectiveFrom: draft.effectiveFrom.trim(),
+        effectiveFrom,
         unit: draft.unit,
         agreement: draft.agreement,
-        netMinorUnits: parseMoneyMinor(draft.net),
-        grossMinorUnits: parseMoneyMinor(draft.gross),
-        weeklyMinutes: parseSimpleHours(draft.weeklyHours),
+        netMinorUnits: net,
+        grossMinorUnits: grossKnown ? parseMoneyMinor(draft.gross) : net,
+        ...(!grossKnown ? { grossKnown: false as const } : {}),
+        weeklyMinutes: draft.weeklyHours.trim() ? parseSimpleHours(draft.weeklyHours) : 45 * 60,
         paidMonthlyMinutes:
           draft.unit !== 'daily' && draft.paidMonthlyHours.trim()
             ? parseSimpleHours(draft.paidMonthlyHours)
             : null,
         ...(draft.unit === 'daily'
-          ? { paidDailyMinutes: parseSimpleHours(draft.dailyHours ?? '') }
+          ? { paidDailyMinutes: draft.dailyHours?.trim() ? parseSimpleHours(draft.dailyHours) : 450 }
           : {}),
       },
     ],

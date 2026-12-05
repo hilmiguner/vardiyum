@@ -44,7 +44,7 @@ export function rateDraft(rate: SimplePayRate, effectiveFrom: string): SimpleRat
     unit: rate.unit,
     agreement: rate.agreement,
     net: minorUnitsToInput(rate.netMinorUnits),
-    gross: minorUnitsToInput(rate.grossMinorUnits),
+    gross: rate.grossKnown === false ? '' : minorUnitsToInput(rate.grossMinorUnits),
     weekly: durationInput(rate.weeklyMinutes),
     monthly: durationInput(rate.paidMonthlyMinutes),
     ...(rate.unit === 'daily' ? { daily: durationInput(rate.paidDailyMinutes ?? null) } : {}),
@@ -57,17 +57,20 @@ export function buildRateChange(
   today: string,
 ): SimpleEarningsChange {
   calendarOrdinal(today);
+  const net = parseMoneyMinor(draft.net);
+  const grossKnown = draft.gross.trim() !== '';
   const rate = validateSimplePayRate({
     effectiveFrom: draft.effectiveFrom.trim(),
     unit: draft.unit,
     agreement: draft.agreement,
-    netMinorUnits: parseMoneyMinor(draft.net),
-    grossMinorUnits: parseMoneyMinor(draft.gross),
-    weeklyMinutes: parsePayDuration(draft.weekly),
+    netMinorUnits: net,
+    grossMinorUnits: grossKnown ? parseMoneyMinor(draft.gross) : net,
+    ...(!grossKnown ? { grossKnown: false as const } : {}),
+    weeklyMinutes: draft.weekly.trim() ? parsePayDuration(draft.weekly) : 45 * 60,
     paidMonthlyMinutes:
       draft.unit !== 'daily' && draft.monthly.trim() ? parsePayDuration(draft.monthly) : null,
     ...(draft.unit === 'daily'
-      ? { paidDailyMinutes: parsePayDuration(draft.daily ?? '') }
+      ? { paidDailyMinutes: draft.daily?.trim() ? parsePayDuration(draft.daily) : 450 }
       : {}),
   });
   if (rate.effectiveFrom > today) throw new Error('FUTURE_PAY_CHANGE');

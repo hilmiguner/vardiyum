@@ -41,11 +41,11 @@ export function employmentCorrectionDraft(
 ): EmploymentCorrectionDraft {
   const employment = stored.inputs.profile.employment;
   return {
-    startedOn: employment.startedOn,
-    birthDate: employment.birthDate,
+    startedOn: employment.startedOnKnown === false ? '' : employment.startedOn,
+    birthDate: employment.birthDate ?? '',
     initialEffectiveFrom: stored.inputs.profile.rates[0].effectiveFrom,
     balanceDate: employment.leaveBalanceAsOf,
-    remainingDays: String(employment.remainingAnnualLeaveDays),
+    remainingDays: employment.openingBalanceKnown === false ? '' : String(employment.remainingAnnualLeaveDays),
     annualOverride:
       employment.annualLeaveDaysOverride === null
         ? ''
@@ -70,14 +70,27 @@ export function buildEmploymentCorrection(
   today: string,
 ): SimpleEarningsChange {
   calendarOrdinal(today);
+  const previous = stored.inputs.profile.employment;
+  const startedOn = draft.startedOn.trim();
+  const balanceKnown = draft.remainingDays.trim() !== '';
+  const remainingDays = balanceKnown ? whole(draft.remainingDays) : 0;
+  const balanceDate = draft.balanceDate.trim();
   const employment = {
-    startedOn: draft.startedOn.trim(),
-    birthDate: draft.birthDate.trim(),
-    leaveBalanceAsOf: draft.balanceDate.trim(),
-    remainingAnnualLeaveDays: whole(draft.remainingDays),
+    startedOn: startedOn || previous.startedOn,
+    ...(!startedOn ? { startedOnKnown: false as const } : {}),
+    birthDate: draft.birthDate.trim() || null,
+    leaveBalanceAsOf: balanceDate,
+    remainingAnnualLeaveDays: remainingDays,
+    ...(!balanceKnown ? { openingBalanceKnown: false as const } : {}),
+    ...(previous.openingDayEntriesExcluded &&
+      balanceDate === previous.leaveBalanceAsOf &&
+      remainingDays === previous.remainingAnnualLeaveDays &&
+      (previous.openingBalanceKnown !== false) === balanceKnown
+      ? { openingDayEntriesExcluded: true as const }
+      : {}),
     annualLeaveDaysOverride: draft.annualOverride.trim() ? whole(draft.annualOverride) : null,
   };
-  const initialEffectiveFrom = draft.initialEffectiveFrom.trim();
+  const initialEffectiveFrom = draft.initialEffectiveFrom.trim() || stored.inputs.profile.rates[0].effectiveFrom;
   const checked = validateSimplePayProfile({
     employment,
     rates: stored.inputs.profile.rates.map((row, index) =>
@@ -122,17 +135,20 @@ export function buildRateCorrection(
   today: string,
 ): SimpleEarningsChange {
   calendarOrdinal(today);
+  const net = parseMoneyMinor(draft.net);
+  const grossKnown = draft.gross.trim() !== '';
   const rate = validateSimplePayRate({
     effectiveFrom: draft.effectiveFrom.trim(),
     unit: draft.unit,
     agreement: draft.agreement,
-    netMinorUnits: parseMoneyMinor(draft.net),
-    grossMinorUnits: parseMoneyMinor(draft.gross),
-    weeklyMinutes: parsePayDuration(draft.weekly),
+    netMinorUnits: net,
+    grossMinorUnits: grossKnown ? parseMoneyMinor(draft.gross) : net,
+    ...(!grossKnown ? { grossKnown: false as const } : {}),
+    weeklyMinutes: draft.weekly.trim() ? parsePayDuration(draft.weekly) : 45 * 60,
     paidMonthlyMinutes:
       draft.unit !== 'daily' && draft.monthly.trim() ? parsePayDuration(draft.monthly) : null,
     ...(draft.unit === 'daily'
-      ? { paidDailyMinutes: parsePayDuration(draft.daily ?? '') }
+      ? { paidDailyMinutes: draft.daily?.trim() ? parsePayDuration(draft.daily) : 450 }
       : {}),
   });
   if (rate.effectiveFrom > today) throw new Error('FUTURE_PAY_CHANGE');
