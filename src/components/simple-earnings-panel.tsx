@@ -125,7 +125,15 @@ function Option({
   );
 }
 
-function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
+function SetupForm({
+  date,
+  startDay,
+  onSaved,
+}: {
+  date: string;
+  startDay: number;
+  onSaved: () => void;
+}) {
   const { l } = useCopy();
   const c = usePalette();
   const [draft, setDraft] = useState<SimpleSetupDraft>(() => ({
@@ -134,7 +142,7 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
     leaveBalanceAsOf: date,
     remainingDays: '',
     annualOverride: '',
-    effectiveFrom: date,
+    effectiveFrom: '',
     unit: 'monthly',
     agreement: 'fixed_net',
     net: '',
@@ -177,39 +185,18 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
   const save = () => {
     if (lock.current) return;
     try {
-      const setup = buildSimpleSetup({ ...draft, leaveBalanceAsOf: date }, date, true);
-      Alert.alert(
-        l('Ücret bilgilerini kaydet', 'Save pay details'),
-        l(
-          'Bilgileri kontrol ettin mi? İlk kayıt geçmişe korunarak yazılır. Yanlış bilgileri daha sonra düzeltme ekranından güncelleyebilirsin.',
-          'Have you checked the details? The original setup is retained. You can correct incorrect details later.',
-        ),
-        [
-          { text: l('Vazgeç', 'Cancel'), style: 'cancel' },
-          {
-            text: l('Kaydet', 'Save'),
-            onPress: () => {
-              if (lock.current) return;
-              lock.current = true;
-              setBusy(true);
-              void saveSimpleEarningsChange(0, { kind: 'setup', setup })
-                .then(onSaved)
-                .catch(() =>
-                  Alert.alert(
-                    l(
-                      'Kayıt başarısız. Bilgileri kontrol edip yeniden dene.',
-                      'Could not save. Check your details and retry.',
-                    ),
-                  ),
-                )
-                .finally(() => {
-                  lock.current = false;
-                  setBusy(false);
-                });
-            },
-          },
-        ],
-      );
+      const setup = buildSimpleSetup({ ...draft, leaveBalanceAsOf: date }, date, true, startDay);
+      lock.current = true;
+      setBusy(true);
+      void saveSimpleEarningsChange(0, { kind: 'setup', setup })
+        .then(onSaved)
+        .catch(() =>
+          Alert.alert(l('Kayıt başarısız. Yeniden dene.', 'Could not save. Try again.')),
+        )
+        .finally(() => {
+          lock.current = false;
+          setBusy(false);
+        });
     } catch {
       Alert.alert(
         l('Bilgileri kontrol et', 'Check your details'),
@@ -224,7 +211,7 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
     <Panel>
       <Heading>{l('Ücret bilgilerini tanımla', 'Set up your pay')}</Heading>
       <Muted>
-        {l('Maaş ve izin bilgilerini bir kez gir.', 'Enter your pay and leave details once.')}
+        {l('Net ücretini gir, tahmini kazancını takip et.', 'Enter your net pay to track estimated earnings.')}
       </Muted>
       <Heading>{l('Ücret türü', 'Pay frequency')}</Heading>
       <Option
@@ -242,24 +229,6 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
         selected={draft.unit === 'daily'}
         onPress={() => set('unit', 'daily')}
       />
-      <View style={{ height: 1, backgroundColor: c.border, marginVertical: 8 }} />
-      <Heading>{l('Maaş anlaşması', 'Pay agreement')}</Heading>
-      <Option
-        label={l('Net maaş sabit', 'Fixed net pay')}
-        selected={draft.agreement === 'fixed_net'}
-        onPress={() => set('agreement', 'fixed_net')}
-      />
-      <Option
-        label={l('Brüt maaş sabit', 'Fixed gross pay')}
-        selected={draft.agreement === 'gross_based'}
-        onPress={() => set('agreement', 'gross_based')}
-      />
-      <Muted>
-        {l(
-          'Brüt maaşta ele geçen tutar kesintilerle değişebilir.',
-          'Take-home pay can change with deductions on gross pay.',
-        )}
-      </Muted>
       {field(
         'net',
         draft.unit === 'hourly'
@@ -270,39 +239,8 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
         true,
       )}
       {field(
-        'gross',
-        draft.unit === 'hourly'
-          ? l('Saatlik brüt ücret (TL)', 'Gross hourly pay (TRY)')
-          : draft.unit === 'daily'
-            ? l('Günlük brüt ücret (TL)', 'Gross daily pay (TRY)')
-            : l('Aylık brüt maaş (TL)', 'Gross monthly pay (TRY)'),
-        true,
-      )}
-      {draft.unit === 'daily' ? (
-        <Field
-          label={l(
-            'Bir günlük ücret kaç saatlik çalışma? (ör. 7,5)',
-            'Hours covered by a daily wage (e.g. 7.5)',
-          )}
-          numeric
-          value={draft.dailyHours ?? ''}
-          onChange={(value) => set('dailyHours', value)}
-        />
-      ) : null}
-      {field('effectiveFrom', l('Bu ücretin geçerli olduğu ilk gün', 'Rate effective date'))}
-      <Muted>
-        {l(
-          'Bu ücret önceki günlerde de geçerliyse gerçek başlangıç tarihini seç. Önceki ücret bilinmiyorsa ilk dönem tutarını ayrıca teyit edebilirsin.',
-          'If this rate applied earlier, select its actual start date. If earlier pay is unknown, you can confirm the first period total separately.',
-        )}
-      </Muted>
-      {field('weeklyHours', l('Haftalık çalışma saatin', 'Weekly work hours'), true)}
-      <Heading>{l('İş ve izin bilgileri', 'Employment and leave')}</Heading>
-      {field('startedOn', l('İşe giriş', 'Employment start'))}
-      {field('birthDate', l('Doğum tarihi', 'Birth date'))}
-      {field(
         'remainingDays',
-        l('Bugünkü kalan yıllık izin (gün)', 'Remaining annual leave today (days)'),
+        l('Kalan yıllık izin (gün, isteğe bağlı)', 'Remaining annual leave (days, optional)'),
         true,
       )}
       <Action
@@ -315,6 +253,43 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
       />
       {details ? (
         <>
+          <View style={{ height: 1, backgroundColor: c.border, marginVertical: 8 }} />
+          <Heading>{l('Maaş anlaşması', 'Pay agreement')}</Heading>
+          <Option
+            label={l('Net maaş sabit', 'Fixed net pay')}
+            selected={draft.agreement === 'fixed_net'}
+            onPress={() => set('agreement', 'fixed_net')}
+          />
+          <Option
+            label={l('Brüt maaş sabit', 'Fixed gross pay')}
+            selected={draft.agreement === 'gross_based'}
+            onPress={() => set('agreement', 'gross_based')}
+          />
+          <Muted>
+            {l(
+              'Brüt maaşta ele geçen tutar kesintilerle değişebilir.',
+              'Take-home pay can change with deductions on gross pay.',
+            )}
+          </Muted>
+          {field('gross', l('Brüt ücret (isteğe bağlı, TL)', 'Gross pay (optional, TRY)'), true)}
+          {field('startedOn', l('İşe giriş (isteğe bağlı)', 'Employment start (optional)'))}
+          {field('birthDate', l('Doğum tarihi (isteğe bağlı)', 'Birth date (optional)'))}
+          {field('effectiveFrom', l('Ücret başlangıç tarihi (isteğe bağlı)', 'Rate start date (optional)'))}
+          <Muted>
+            {l(
+              'Tarih girmezsen ücret bu maaş döneminin başlangıcından takip edilir. İşe giriş tarihi olarak varsayılmaz.',
+              'Without a date, pay tracking starts at the current pay period. This is not treated as your hire date.',
+            )}
+          </Muted>
+          {field('weeklyHours', l('Haftalık çalışma saati (isteğe bağlı)', 'Weekly work hours (optional)'), true)}
+          {draft.unit === 'daily' ? (
+            <Field
+              label={l('Günlük ücret saati (boş: 7,5)', 'Daily paid hours (blank: 7.5)')}
+              numeric
+              value={draft.dailyHours ?? ''}
+              onChange={(value) => set('dailyHours', value)}
+            />
+          ) : null}
           {draft.unit !== 'daily' ? (
             <>
               {field(
@@ -324,8 +299,8 @@ function SetupForm({ date, onSaved }: { date: string; onSaved: () => void }) {
               )}
               <Muted>
                 {l(
-                  'Biliyorsan gir. Boş bırakırsan güncel vardiya planına göre tahmin yapılır.',
-                  'Enter if known. Otherwise the current shift plan is used for an estimate.',
+                  'Boş bırakırsan vardiya planı, plan yoksa aylık ücrette 225 saat kullanılır.',
+                  'Uses the shift plan when blank, or 225 hours for monthly pay without a plan.',
                 )}
               </Muted>
             </>
@@ -401,6 +376,7 @@ function Summary({
     view.stored.inputs.serviceReconciledThrough,
   );
   const knownOpeningBalance =
+    opening.openingBalanceKnown !== false &&
     !opening.openingDayEntriesExcluded &&
     view.report.asOf === opening.leaveBalanceAsOf &&
     view.stored.inputs.serviceReconciledThrough === undefined &&
@@ -467,6 +443,7 @@ function Summary({
       'İzin kayıtları mevcut bakiyeyi aşıyor.',
       'Leave entries exceed the available balance.',
     ),
+    missing_gross: l('Kıdem tahmini için brüt ücret ekle.', 'Add gross pay for a severance estimate.'),
     benefits: l(
       'Kıdem için ek ücret bilgisi eksik.',
       'Severance needs additional pay details.',
@@ -541,7 +518,11 @@ function Summary({
         )}
         <Muted>
           {earnings.status === 'estimated' &&
-          earnings.basis === 'planned_partial_employment_not_payroll'
+          earnings.basis === 'automatic_transition_not_payroll'
+            ? l('Ücret değişikliği ve tarih aralıklarına göre otomatik tahmin; varsa vardiya planı kullanılır.', 'Automatic estimate by rate dates, using the shift plan when available.')
+            : earnings.status === 'estimated' && earnings.basis === 'estimated_monthly_divisor_not_payroll'
+              ? l('Aylık ücret için 225 saat varsayımıyla tahmin.', 'Estimated using 225 monthly hours.')
+              : earnings.status === 'estimated' && earnings.basis === 'planned_partial_employment_not_payroll'
             ? l(
                 'İşe girişten dönem sonuna kadar vardiya ve molalara göre tahmin. Ücretli dinlenme günleri dahil değildir.',
                 'Estimate from employment start to period end using shifts and breaks. Paid rest days are not included.',
@@ -582,6 +563,8 @@ function Summary({
                 'Recorded balance; new accruals not included.',
               )}
             </Muted>
+          ) : opening.openingBalanceKnown === false ? (
+            <Muted>{l('İstersen izin bakiyeni ekle.', 'Add your leave balance if you wish.')}</Muted>
           ) : annualLeave.status === 'blocked' ? (
             <Muted>
               {knownOpeningBalance
@@ -591,7 +574,7 @@ function Summary({
           ) : null}
         </Panel>
       ) : null}
-      {!compact ? (
+      {!compact && opening.startedOnKnown !== false && simplePayRateOn(view.stored.inputs.profile, view.report.asOf)?.grossKnown !== false ? (
         <>
           <Panel>
             <Heading>{l('Tahmini brüt kıdem tazminatı', 'Estimated gross severance')}</Heading>
@@ -663,18 +646,23 @@ function PaySettingsForm({
     (row) => row.periodKey === period.periodKey && row.startDay === period.startDay,
   );
   const [original, setOriginal] = useState(lastRate.effectiveFrom);
-  const [reason, setReason] = useState('');
+  const reason = l('Ücret bilgisi güncellendi', 'Pay details updated');
+  const [showDetails, setShowDetails] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const [rate, setRate] = useState(() =>
-    rateDraft(lastRate, mode === 'correct_rate' ? lastRate.effectiveFrom : date),
+    mode === 'correct_rate'
+      ? rateDraft(lastRate, lastRate.effectiveFrom)
+      : { ...rateDraft(lastRate, date), gross: '' },
   );
   const [policy, setPolicy] = useState<SimplePolicyRevision>(() => ({
     effectiveFrom: date,
     holidayPolicy: lastPolicy ? lastPolicy.holidayPolicy : stored.inputs.holidayPolicy,
     deductionPolicy: lastPolicy ? lastPolicy.deductionPolicy : stored.inputs.deductionPolicy,
   }));
-  const [net, setNet] = useState(base ? minorUnitsToInput(base.netMinorUnits) : '');
-  const [gross, setGross] = useState(base ? minorUnitsToInput(base.grossMinorUnits) : '');
-  const [paid, setPaid] = useState(base ? durationInput(base.paidMinutes) : '');
+  const estimatedBase = view.report.earnings.status === 'estimated' ? view.report.earnings.base : null;
+  const [net, setNet] = useState(base || estimatedBase ? minorUnitsToInput((base ?? estimatedBase)!.netMinorUnits) : '');
+  const [gross, setGross] = useState(base || estimatedBase ? minorUnitsToInput((base ?? estimatedBase)!.grossMinorUnits) : '');
+  const [paid, setPaid] = useState(durationInput(base?.paidMinutes ?? lastRate.paidMonthlyMinutes ?? view.plannedHours?.totalMinutes ?? 13_500));
   const money = (value: number) => formatMoneyMinor(value, 'TRY', locale);
   const editRate = <K extends keyof SimpleRateDraft>(key: K, value: SimpleRateDraft[K]) =>
     setRate((old) => ({ ...old, [key]: value }));
@@ -689,6 +677,10 @@ function PaySettingsForm({
             : mode === 'policy'
               ? buildPolicyChange(stored, policy, date)
               : buildPeriodBaseChange(stored, period, net, gross, paid);
+      if (mode === 'rate' || mode === 'policy') {
+        onSave(change);
+        return;
+      }
       Alert.alert(
         l('Bilgileri kaydet', 'Save details'),
         mode === 'base'
@@ -742,12 +734,6 @@ function PaySettingsForm({
                   }}
                 />
               ))}
-              <Field
-                label={l('Düzeltme nedeni', 'Correction reason')}
-                value={reason}
-                onChange={setReason}
-                maxLength={300}
-              />
             </>
           ) : null}
           <Muted>
@@ -782,68 +768,87 @@ function PaySettingsForm({
             selected={rate.unit === 'daily'}
             onPress={() => editRate('unit', 'daily')}
           />
-          <Heading>{l('Maaş anlaşması', 'Pay agreement')}</Heading>
-          <Option
-            label={l('Net maaş sabit', 'Fixed net pay')}
-            selected={rate.agreement === 'fixed_net'}
-            onPress={() => editRate('agreement', 'fixed_net')}
-          />
-          <Option
-            label={l('Brüt maaş sabit', 'Fixed gross pay')}
-            selected={rate.agreement === 'gross_based'}
-            onPress={() => editRate('agreement', 'gross_based')}
-          />
           <Field
             label={l('Net ücret (TL)', 'Net pay (TRY)')}
             numeric
             value={rate.net}
             onChange={(v) => editRate('net', v)}
           />
-          <Field
-            label={l('Brüt ücret (TL)', 'Gross pay (TRY)')}
-            numeric
-            value={rate.gross}
-            onChange={(v) => editRate('gross', v)}
+          <Action
+            label={showDetails ? l('Ek bilgileri gizle', 'Hide details') : l('Ek bilgiler (isteğe bağlı)', 'Optional details')}
+            disabled={busy}
+            onPress={() => setShowDetails((old) => !old)}
           />
-          <Field
-            label={l(
-              'Haftalık süre (saat:dakika, ör. 45:00)',
-              'Weekly duration (hours:minutes, e.g. 45:00)',
-            )}
-            value={rate.weekly}
-            onChange={(v) => editRate('weekly', v)}
-          />
-          {rate.unit === 'daily' ? (
-            <Field
-              label={l(
-                'Bir günlük ücretin çalışma süresi (ör. 7:30)',
-                'Working time per daily wage (e.g. 7:30)',
+          {showDetails ? (
+            <>
+              <Heading>{l('Maaş anlaşması', 'Pay agreement')}</Heading>
+              <Option
+                label={l('Net maaş sabit', 'Fixed net pay')}
+                selected={rate.agreement === 'fixed_net'}
+                onPress={() => editRate('agreement', 'fixed_net')}
+              />
+              <Option
+                label={l('Brüt maaş sabit', 'Fixed gross pay')}
+                selected={rate.agreement === 'gross_based'}
+                onPress={() => editRate('agreement', 'gross_based')}
+              />
+              <Field
+                label={l('Brüt ücret (isteğe bağlı, TL)', 'Gross pay (optional, TRY)')}
+                numeric
+                value={rate.gross}
+                onChange={(v) => editRate('gross', v)}
+              />
+              <Field
+                label={l(
+                  'Haftalık süre (isteğe bağlı, ör. 45:00)',
+                  'Weekly duration (optional, e.g. 45:00)',
+                )}
+                value={rate.weekly}
+                onChange={(v) => editRate('weekly', v)}
+              />
+              {rate.unit === 'daily' ? (
+                <Field
+                  label={l(
+                    'Bir günlük ücretin çalışma süresi (ör. 7:30)',
+                    'Working time per daily wage (e.g. 7:30)',
+                  )}
+                  value={rate.daily ?? ''}
+                  onChange={(v) => editRate('daily', v)}
+                />
+              ) : (
+                <Field
+                  label={l(
+                    'Maaş hesabında kullanılan aylık saat (isteğe bağlı)',
+                    'Monthly paid hours (optional, e.g. 225:00)',
+                  )}
+                  value={rate.monthly}
+                  onChange={(v) => editRate('monthly', v)}
+                />
               )}
-              value={rate.daily ?? ''}
-              onChange={(v) => editRate('daily', v)}
+            </>
+          ) : null}
+          {mode === 'rate' ? (
+            <Action
+              label={showHistory ? l('Ücret geçmişini gizle', 'Hide pay history') : l('Ücret geçmişi', 'Pay history')}
+              disabled={busy}
+              onPress={() => setShowHistory((old) => !old)}
             />
-          ) : (
-            <Field
-              label={l(
-                'Maaş hesabında kullanılan aylık saat (isteğe bağlı)',
-                'Monthly paid hours (optional, e.g. 225:00)',
-              )}
-              value={rate.monthly}
-              onChange={(v) => editRate('monthly', v)}
-            />
-          )}
-          <Heading>{l('Ücret geçmişi', 'Pay history')}</Heading>
-          {[...rates].reverse().map((row) => (
-            <Muted key={row.effectiveFrom}>
-              {row.effectiveFrom} · {money(row.netMinorUnits)} {l('net', 'net')} /{' '}
-              {money(row.grossMinorUnits)} {l('brüt', 'gross')} ·{' '}
-              {row.unit === 'monthly'
-                ? l('aylık', 'monthly')
-                : row.unit === 'daily'
-                  ? l('günlük', 'daily')
-                  : l('saatlik', 'hourly')}
-            </Muted>
-          ))}
+          ) : null}
+          {mode === 'rate' && showHistory ? (
+            <>
+              {[...rates].reverse().map((row) => (
+                <Muted key={row.effectiveFrom}>
+                  {row.effectiveFrom} · {money(row.netMinorUnits)} {l('net', 'net')} /{' '}
+                  {row.grossKnown === false ? l('brüt belirtilmedi', 'gross not entered') : money(row.grossMinorUnits) + ' ' + l('brüt', 'gross')} ·{' '}
+                  {row.unit === 'monthly'
+                    ? l('aylık', 'monthly')
+                    : row.unit === 'daily'
+                      ? l('günlük', 'daily')
+                      : l('saatlik', 'hourly')}
+                </Muted>
+              ))}
+            </>
+          ) : null}
         </>
       ) : mode === 'policy' ? (
         <>
@@ -922,7 +927,7 @@ function PaySettingsForm({
         </>
       ) : (
         <>
-          <Heading>{l('Dönem temel ücretini teyit et', 'Confirm period base pay')}</Heading>
+          <Heading>{l('Dönem tahminini düzelt', 'Adjust period estimate')}</Heading>
           <Muted>
             {period.startDate} – {period.endDateInclusive}
           </Muted>
@@ -984,7 +989,11 @@ function EmploymentCorrectionForm({
   onError: (error: unknown) => void;
 }) {
   const { l } = useCopy();
-  const [draft, setDraft] = useState(() => employmentCorrectionDraft(view.stored));
+  const [draft, setDraft] = useState(() => ({
+    ...employmentCorrectionDraft(view.stored),
+    reason: l('İş ve izin bilgileri güncellendi', 'Employment and leave details updated'),
+    ...(view.stored.inputs.profile.employment.openingBalanceKnown === false ? { balanceDate: date } : {}),
+  }));
   const [showInitialRules, setShowInitialRules] = useState(false);
   function set<K extends keyof EmploymentCorrectionDraft>(
     key: K,
@@ -1157,7 +1166,6 @@ function EmploymentCorrectionForm({
           />
         </>
       ) : null}
-      {field('reason', l('Düzeltme nedeni', 'Correction reason'))}
       <Action label={l('Kaydet', 'Save')} disabled={busy} onPress={save} />
       <Action label={l('Vazgeç', 'Cancel')} disabled={busy} onPress={onCancel} />
     </Panel>
@@ -1507,7 +1515,7 @@ function ReadyEarnings({
             />
             {canConfirmBase ? (
               <Action
-                label={l('Dönem temel ücretini teyit et', 'Confirm period base pay')}
+                label={l('Dönem tahminini düzelt (isteğe bağlı)', 'Adjust period estimate (optional)')}
                 disabled={!!editor || busy}
                 onPress={() => setSettings('base')}
               />
@@ -1702,7 +1710,7 @@ export function SimpleEarningsContent({
           <Action label={l('Yeniden dene', 'Retry')} onPress={refresh} />
         </Panel>
       ) : state.view.status === 'unconfigured' ? (
-        <SetupForm date={date} onSaved={refresh} />
+        <SetupForm date={date} startDay={state.view.startDay} onSaved={refresh} />
       ) : (
         <ReadyEarnings
           key={

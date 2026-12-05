@@ -90,3 +90,15 @@ test('blocked severance explains unpaid leave review without bypassing service c
   assert.ok(source.includes('Ücretsiz izinler dahil bugüne kadar kesintisiz hak kazandıran'));
   assert.ok(read('src/domain/simple-earnings.ts').includes('&& !unpaidServiceReview'));
 });
+
+test('minimal earnings setup keeps optional personal and gross inputs behind details', () => {
+  const source = read('src/components/simple-earnings-panel.tsx');
+  const setup = source.slice(source.indexOf('function SetupForm('), source.indexOf('function Summary('));
+  const optional = setup.indexOf('{details ? (');
+  assert.ok(optional > 0);
+  assert.ok(setup.indexOf("'net',") < optional);
+  for (const key of ['gross', 'startedOn', 'birthDate', 'weeklyHours']) {
+    assert.ok(setup.indexOf("field('" + key + "'") > optional);
+  }
+  assert.ok(source.includes('Dönem tahminini düzelt (isteğe bağlı)'));
+});
