@@ -761,3 +761,36 @@ test('UTF-8 envelope capacity fails before encryption even under the character l
   assert.ok(JSON.stringify(input).length < 4_000_000);
   await assert.rejects(() => buildAuthenticatedPayload(input, simpleSha), /BACKUP_TOO_LARGE/);
 });
+
+test('encrypted v8 backup restores minimal pay-only profile with unknown personal data intact', async (t) => {
+  const source = freshDatabase(), target = freshDatabase();
+  t.after(() => { source.close(); target.close(); });
+  const minimal = {
+    ...simpleSetup,
+    setup: {
+      ...simpleSetup.setup,
+      profile: {
+        employment: {
+          birthDate: null, startedOn: '2026-07-01', startedOnKnown: false,
+          leaveBalanceAsOf: '2026-07-01', remainingAnnualLeaveDays: 0,
+          openingBalanceKnown: false, annualLeaveDaysOverride: null, openingDayEntriesExcluded: true,
+        },
+        rates: [{ ...simpleRate, effectiveFrom: '2026-07-01', grossMinorUnits: simpleRate.netMinorUnits, grossKnown: false, paidMonthlyMinutes: null }],
+      },
+      qualifyingLeaveServiceConfirmed: false,
+      severance: { ...simpleSetup.setup.severance, qualifyingServiceConfirmed: false, monthlyBenefitsMinorUnits: null },
+    },
+  };
+  await appendSimpleEarningsChange(simpleStore(source), 0, minimal);
+  const original = await readSimpleEarnings(simpleStore(source));
+  const key = randomBytes(32);
+  const envelope = encryptSimple(await buildAuthenticatedPayload(snapshot(source), simpleSha), key);
+  const decoded = await readAuthenticatedPayload(decryptSimple(envelope, key), realColumns(target), simpleSha);
+  await restoreToCleanInstall(nodeStore(target), decoded.snapshot);
+  const restored = await readSimpleEarnings(simpleStore(target));
+  assert.deepEqual(restored, original);
+  assert.equal(restored.inputs.profile.employment.birthDate, null);
+  assert.equal(restored.inputs.profile.rates[0].grossKnown, false);
+  assert.equal(restored.inputs.profile.employment.openingBalanceKnown, false);
+  assert.equal(estimateSimpleEarningsPeriod(restored.inputs, '2026-07', 1).total.netMinorUnits, simpleRate.netMinorUnits);
+});

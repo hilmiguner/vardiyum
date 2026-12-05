@@ -1353,3 +1353,46 @@ test('custom period plan validates exact dates across leap February and rejects 
     /INVALID_PERIOD_PLAN_TOTAL/,
   );
 });
+
+test('minimal profile can add a tracked leave balance later without inventing service or age', async (t) => {
+  const db = fixture(t);
+  const initial = await appendSimpleEarningsChange(store(db), 0, {
+    ...setup,
+    setup: {
+      ...setup.setup,
+      profile: {
+        employment: {
+          ...setup.setup.profile.employment,
+          birthDate: null,
+          startedOn: '2026-07-01',
+          startedOnKnown: false,
+          leaveBalanceAsOf: '2026-07-01',
+          remainingAnnualLeaveDays: 0,
+          openingBalanceKnown: false,
+          openingDayEntriesExcluded: true,
+        },
+        rates: [{ ...rate, effectiveFrom: '2026-07-01', grossMinorUnits: rate.netMinorUnits, grossKnown: false }],
+      },
+      qualifyingLeaveServiceConfirmed: false,
+      severance: { ...setup.setup.severance, qualifyingServiceConfirmed: false },
+    },
+  });
+  assert.equal(dashboard(initial).earnings.total.netMinorUnits, 4500000);
+  assert.equal(dashboard(initial).severance.reason, 'service_history');
+  const corrected = await appendSimpleEarningsChange(store(db), 1,
+    buildEmploymentCorrection(initial, {
+      ...employmentCorrectionDraft(initial), balanceDate: '2026-07-25', remainingDays: '12', reason: 'Set balance',
+    }, '2026-07-25'),
+  );
+  const later = await appendSimpleEarningsChange(store(db), 2, {
+    kind: 'put_leave', entry: { id: 'newannual', date: '2026-07-26', kind: 'annual', unpaidMinutes: null },
+  });
+  const balance = (saved) => displayedAnnualLeaveBalance(saved.inputs.profile.employment, saved.inputs.leave, '2026-08-02', false, saved.inputs.serviceReconciledThrough);
+  assert.deepEqual(balance(corrected), { days: 12, basis: 'recorded' });
+  assert.deepEqual(balance(later), { days: 11, basis: 'recorded' });
+  const historical = await appendSimpleEarningsChange(store(db), 3, {
+    kind: 'put_leave', entry: { id: 'oldannual', date: '2026-07-24', kind: 'annual', unpaidMinutes: null },
+  });
+  assert.equal(balance(historical), null);
+  assert.deepEqual(await readSimpleEarnings(store(db)), historical);
+});

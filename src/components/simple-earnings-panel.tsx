@@ -9,7 +9,7 @@ import {
   type SimpleSetupDraft,
   type SimpleEarningsView,
 } from '../domain/simple-earnings-view';
-import { formatMoneyMinor, minorUnitsToInput } from '../domain/money-text';
+import { formatMoneyMinor, minorUnitsToInput, parseMoneyMinor } from '../domain/money-text';
 import {
   buildRateChange,
   buildPolicyChange,
@@ -661,7 +661,7 @@ function PaySettingsForm({
   }));
   const estimatedBase = view.report.earnings.status === 'estimated' ? view.report.earnings.base : null;
   const [net, setNet] = useState(base || estimatedBase ? minorUnitsToInput((base ?? estimatedBase)!.netMinorUnits) : '');
-  const [gross, setGross] = useState(base || estimatedBase ? minorUnitsToInput((base ?? estimatedBase)!.grossMinorUnits) : '');
+  const [gross, setGross] = useState('');
   const [paid, setPaid] = useState(durationInput(base?.paidMinutes ?? lastRate.paidMonthlyMinutes ?? view.plannedHours?.totalMinutes ?? 13_500));
   const money = (value: number) => formatMoneyMinor(value, 'TRY', locale);
   const editRate = <K extends keyof SimpleRateDraft>(key: K, value: SimpleRateDraft[K]) =>
@@ -676,7 +676,13 @@ function PaySettingsForm({
             ? buildRateCorrection(stored, original, rate, reason, date)
             : mode === 'policy'
               ? buildPolicyChange(stored, policy, date)
-              : buildPeriodBaseChange(stored, period, net, gross, paid);
+              : buildPeriodBaseChange(
+                  stored,
+                  period,
+                  net,
+                  gross.trim() || minorUnitsToInput(Math.max(parseMoneyMinor(net), base?.grossMinorUnits ?? estimatedBase?.grossMinorUnits ?? 0)),
+                  paid,
+                );
       if (mode === 'rate' || mode === 'policy') {
         onSave(change);
         return;
@@ -933,8 +939,8 @@ function PaySettingsForm({
           </Muted>
           <Muted>
             {l(
-              'Tüm dönem için işyerinden teyit edilen temel ücretleri gir. Mesai ve ücretsiz izin kesintisi dahil olmasın. Bilinmeyen ücret geçmişe uygulanmaz.',
-              'Enter employer-confirmed base pay for the whole period, before overtime and unpaid leave deductions. Unknown rates are not backfilled.',
+              'İstersen mesai ve kesinti öncesindeki dönem tahminini değiştir. Ek bilgiler otomatik doldurulur.',
+              'Optionally adjust the period estimate before overtime and deductions. Extra details are filled automatically.',
             )}
           </Muted>
           {base ? (
@@ -951,20 +957,29 @@ function PaySettingsForm({
             value={net}
             onChange={setNet}
           />
-          <Field
-            label={l('Temel brüt ücret (TL)', 'Gross base pay (TRY)')}
-            numeric
-            value={gross}
-            onChange={setGross}
+          <Action
+            label={showDetails ? l('Ek bilgileri gizle', 'Hide details') : l('Ek bilgiler (isteğe bağlı)', 'Optional details')}
+            disabled={busy}
+            onPress={() => setShowDetails((old) => !old)}
           />
-          <Field
-            label={l(
-              'Kesinti öncesi ücret süresi (saat:dakika)',
-              'Paid duration before deductions (hours:minutes)',
-            )}
-            value={paid}
-            onChange={setPaid}
-          />
+          {showDetails ? (
+            <>
+              <Field
+                label={l('Temel brüt ücret (isteğe bağlı, TL)', 'Gross base pay (optional, TRY)')}
+                numeric
+                value={gross}
+                onChange={setGross}
+              />
+              <Field
+                label={l(
+                  'Kesinti öncesi ücret süresi (saat:dakika)',
+                  'Paid duration before deductions (hours:minutes)',
+                )}
+                value={paid}
+                onChange={setPaid}
+              />
+            </>
+          ) : null}
         </>
       )}
       <Action label={l('Kaydet', 'Save')} disabled={busy} onPress={save} />
@@ -1033,8 +1048,8 @@ function EmploymentCorrectionForm({
       Alert.alert(
         l('Bilgi düzeltmesini onayla', 'Confirm correction'),
         l(
-          'Açılış izin bakiyesi, seçilen tarihe kadar olan hak ve kullanımları içerir. İlk ücret ve ilk ödeme kuralları değişirse geçmiş tahminler de değişebilir. Hizmet onayları sadece kesintisiz hak kazandıran süre için geçerlidir. Eski kayıtlar silinmez.',
-          'The opening leave balance includes grants and use through its date. Correcting initial rate dates or rules may change historical estimates. Service confirmation applies only to continuous qualifying service. Original records remain.',
+          'Değişiklikler geçmiş tahminleri de etkileyebilir. Eski kayıtlar korunur.',
+          'Changes may affect past estimates. Original records are retained.',
         ),
         [
           { text: l('Vazgeç', 'Cancel'), style: 'cancel' },

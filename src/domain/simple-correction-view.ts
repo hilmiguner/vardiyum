@@ -81,7 +81,7 @@ export function buildEmploymentCorrection(
     birthDate: draft.birthDate.trim() || null,
     leaveBalanceAsOf: balanceDate,
     remainingAnnualLeaveDays: remainingDays,
-    ...(!balanceKnown ? { openingBalanceKnown: false as const } : {}),
+    ...(!balanceKnown ? { openingBalanceKnown: false as const } : { openingBalanceReviewed: true as const }),
     ...(previous.openingDayEntriesExcluded &&
       balanceDate === previous.leaveBalanceAsOf &&
       remainingDays === previous.remainingAnnualLeaveDays &&

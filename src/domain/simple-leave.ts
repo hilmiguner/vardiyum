@@ -209,7 +209,7 @@ export function estimateAnnualLeaveBalance(
 /**
  * Track only the user's opening balance and later logged annual leave.
  * No unknown statutory accrual or service history is inferred.
- * Restricted to new opening snapshots, never a corrected legacy balance.
+ * New opening snapshots and explicitly reviewed inclusive balances only.
  */
 export function recordedAnnualLeaveBalance(
   employment: SimpleEmployment,
@@ -219,7 +219,9 @@ export function recordedAnnualLeaveBalance(
   const checked = validateSimpleEmployment(employment);
   checkDate(asOf);
   const rows = validateEntries(checked, entries);
-  if (checked.openingBalanceKnown === false || !checked.openingDayEntriesExcluded || asOf < checked.leaveBalanceAsOf) return null;
+  if (checked.openingBalanceKnown === false ||
+      (!checked.openingDayEntriesExcluded && !checked.openingBalanceReviewed) ||
+      asOf < checked.leaveBalanceAsOf) return null;
   const used = rows.filter(
     (row) =>
       row.kind === 'annual' && afterOpeningBalance(checked, row.date) && row.date <= asOf,

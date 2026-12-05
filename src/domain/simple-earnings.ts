@@ -325,6 +325,8 @@ export function estimateSimpleEarningsPeriod(
       if (
         inPeriod(row.date) &&
         row.kind === 'unpaid' &&
+        simplePayRateOn(profile, row.date)?.unit === 'monthly' &&
+        simplePayRateOn(profile, row.date)?.paidMonthlyMinutes === null &&
         row.unpaidMinutes! > (matchingPlan.dailyMinutes[row.date] ?? 0)
       )
         return block('deduction_exceeds_base');

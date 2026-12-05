@@ -29,6 +29,8 @@ export interface SimpleEmployment {
   readonly remainingAnnualLeaveDays: number;
   /** False: no opening balance supplied; zero is a placeholder. */
   readonly openingBalanceKnown?: false;
+  /** Explicitly updated inclusive balance, tracked until a historical edit invalidates it. */
+  readonly openingBalanceReviewed?: true;
   /** New setup: recorded balance precedes any same-day entries added in the app. */
   readonly openingDayEntriesExcluded?: true;
   /** Optional more generous contractual annual entitlement. */
@@ -75,7 +77,8 @@ export function validateSimpleEmployment(value: SimpleEmployment): SimpleEmploym
   if (
     (value.startedOnKnown !== undefined && value.startedOnKnown !== false) ||
     (value.openingBalanceKnown !== undefined && value.openingBalanceKnown !== false) ||
-    (value.openingBalanceKnown === false && value.remainingAnnualLeaveDays !== 0)
+    (value.openingBalanceReviewed !== undefined && value.openingBalanceReviewed !== true) ||
+    (value.openingBalanceKnown === false && (value.remainingAnnualLeaveDays !== 0 || value.openingBalanceReviewed))
   )
     throw new Error('INVALID_OPTIONAL_EMPLOYMENT_DATA');
 
@@ -85,6 +88,7 @@ export function validateSimpleEmployment(value: SimpleEmployment): SimpleEmploym
     ...(value.startedOnKnown === false ? { startedOnKnown: false as const } : {}),
     leaveBalanceAsOf,
     ...(value.openingBalanceKnown === false ? { openingBalanceKnown: false as const } : {}),
+    ...(value.openingBalanceReviewed === true ? { openingBalanceReviewed: true as const } : {}),
     ...(value.openingDayEntriesExcluded === true
       ? { openingDayEntriesExcluded: true as const }
       : {}),

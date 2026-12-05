@@ -310,6 +310,11 @@ function apply(
         )
       ) {
         qualifyingLeaveServiceConfirmed = false;
+        if (inputs.profile.employment.openingBalanceReviewed) {
+          const employment = { ...inputs.profile.employment };
+          delete employment.openingBalanceReviewed;
+          inputs.profile = { ...inputs.profile, employment };
+        }
       }
     }
   }
