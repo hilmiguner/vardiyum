@@ -114,7 +114,8 @@ test('monthly base without divisor estimates adjustments using the 225-hour fall
   const source = { ...profile, rates: [{ ...rate, paidMonthlyMinutes: null }] };
   assert.equal(period({ profile: source }).total.netMinorUnits, 4_500_000);
   assert.equal(
-    period({ profile: source, overtime: [overtime('a', '2026-07-02', 'extra', 60)] }).total.netMinorUnits,
+    period({ profile: source, overtime: [overtime('a', '2026-07-02', 'extra', 60)] }).total
+      .netMinorUnits,
     4_530_000,
   );
 });
@@ -322,9 +323,22 @@ test('transition automatically weights monthly rates by the current or recorded 
   const plan = { periodKey: '2026-07', startDay: 1, dailyMinutes, totalMinutes: 14 * 420 };
   const source = {
     ...profile,
-    rates: [rate, { ...rate, effectiveFrom: '2026-07-15', netMinorUnits: 5_400_000, grossMinorUnits: 8_100_000 }],
+    rates: [
+      rate,
+      {
+        ...rate,
+        effectiveFrom: '2026-07-15',
+        netMinorUnits: 5_400_000,
+        grossMinorUnits: 8_100_000,
+      },
+    ],
   };
-  const result = estimateSimpleEarningsPeriod({ ...input, profile: source }, '2026-07', 1, plan);
+  const result = estimateSimpleEarningsPeriod(
+    { ...input, profile: source },
+    '2026-07',
+    1,
+    plan,
+  );
   assert.equal(result.basis, 'automatic_transition_not_payroll');
   assert.equal(result.total.netMinorUnits, 4_500_000);
 });
@@ -337,11 +351,30 @@ test('mixed hourly and daily rates estimate from plan without a mandatory confir
   const source = {
     ...profile,
     rates: [
-      { ...rate, unit: 'hourly', netMinorUnits: 20000, grossMinorUnits: 30000, paidMonthlyMinutes: null },
-      { ...rate, effectiveFrom: '2026-07-15', unit: 'daily', netMinorUnits: 150000, grossMinorUnits: 220000, paidMonthlyMinutes: null, paidDailyMinutes: 420 },
+      {
+        ...rate,
+        unit: 'hourly',
+        netMinorUnits: 20000,
+        grossMinorUnits: 30000,
+        paidMonthlyMinutes: null,
+      },
+      {
+        ...rate,
+        effectiveFrom: '2026-07-15',
+        unit: 'daily',
+        netMinorUnits: 150000,
+        grossMinorUnits: 220000,
+        paidMonthlyMinutes: null,
+        paidDailyMinutes: 420,
+      },
     ],
   };
-  const result = estimateSimpleEarningsPeriod({ ...input, profile: source }, '2026-07', 1, plan);
+  const result = estimateSimpleEarningsPeriod(
+    { ...input, profile: source },
+    '2026-07',
+    1,
+    plan,
+  );
   assert.equal(result.basis, 'automatic_transition_not_payroll');
   assert.equal(result.total.netMinorUnits, 14 * 7 * 20000 + 17 * 150000);
 });

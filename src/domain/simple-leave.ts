@@ -219,9 +219,12 @@ export function recordedAnnualLeaveBalance(
   const checked = validateSimpleEmployment(employment);
   checkDate(asOf);
   const rows = validateEntries(checked, entries);
-  if (checked.openingBalanceKnown === false ||
-      (!checked.openingDayEntriesExcluded && !checked.openingBalanceReviewed) ||
-      asOf < checked.leaveBalanceAsOf) return null;
+  if (
+    checked.openingBalanceKnown === false ||
+    (!checked.openingDayEntriesExcluded && !checked.openingBalanceReviewed) ||
+    asOf < checked.leaveBalanceAsOf
+  )
+    return null;
   const used = rows.filter(
     (row) =>
       row.kind === 'annual' && afterOpeningBalance(checked, row.date) && row.date <= asOf,

@@ -61,7 +61,10 @@ export function buildSimpleSetup(
   calendarOrdinal(today);
   if (newOpeningBalance && draft.leaveBalanceAsOf.trim() !== today)
     throw new Error('INVALID_OPENING_LEAVE_BASIS');
-  const periodStart = customPayPeriodBounds(payPeriodForDate(today, startDay), startDay).startDate;
+  const periodStart = customPayPeriodBounds(
+    payPeriodForDate(today, startDay),
+    startDay,
+  ).startDate;
   const startedOn = draft.startedOn.trim();
   const effectiveFrom = draft.effectiveFrom.trim() || startedOn || periodStart;
   const net = parseMoneyMinor(draft.net);
@@ -92,7 +95,11 @@ export function buildSimpleSetup(
             ? parseSimpleHours(draft.paidMonthlyHours)
             : null,
         ...(draft.unit === 'daily'
-          ? { paidDailyMinutes: draft.dailyHours?.trim() ? parseSimpleHours(draft.dailyHours) : 450 }
+          ? {
+              paidDailyMinutes: draft.dailyHours?.trim()
+                ? parseSimpleHours(draft.dailyHours)
+                : 450,
+            }
           : {}),
       },
     ],
@@ -166,7 +173,8 @@ export async function loadSimpleEarningsViewFromSources(
       (openingDate > period.startDate ||
         rate === undefined ||
         profile.rates.some(
-          (row) => row.effectiveFrom > openingDate && row.effectiveFrom < period.endExclusiveDate,
+          (row) =>
+            row.effectiveFrom > openingDate && row.effectiveFrom < period.endExclusiveDate,
         )));
   const plannedHours =
     liveAllowed && needsProjection && sources.readSchedule

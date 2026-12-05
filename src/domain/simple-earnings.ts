@@ -129,7 +129,8 @@ function automaticPeriodBase(
       factor = BigInt(minutes) * BigInt(weights);
       paid += BigInt(minutes) * BigInt(weights);
     } else {
-      const monthly = rate.paidMonthlyMinutes ?? (plan?.totalMinutes || DEFAULT_MONTHLY_MINUTES);
+      const monthly =
+        rate.paidMonthlyMinutes ?? (plan?.totalMinutes || DEFAULT_MONTHLY_MINUTES);
       factor = rate.unit === 'monthly' ? weight * 60n : weight * BigInt(monthly);
       paid += weight * BigInt(monthly);
     }
@@ -192,19 +193,29 @@ export function estimateSimpleEarningsPeriod(
       : null;
   if (matchingPlan) {
     try {
-      matchingPlan = validateRecordedPeriodPlan({ ...matchingPlan, observedOn: bounds.startDate });
+      matchingPlan = validateRecordedPeriodPlan({
+        ...matchingPlan,
+        observedOn: bounds.startDate,
+      });
     } catch {
       return block('amount_out_of_range');
     }
   }
   const specialPeriod = partial || transition || unknownOpening;
   const validConfirmed =
-    confirmed && confirmed.sourceSignature === simplePeriodBaseSource(profile, periodKey, startDay)
+    confirmed &&
+    confirmed.sourceSignature === simplePeriodBaseSource(profile, periodKey, startDay)
       ? confirmed
       : null;
   const autoBase =
     specialPeriod && !validConfirmed
-      ? automaticPeriodBase(profile.rates, bounds.startDate, bounds.endExclusiveDate, openingDate, matchingPlan)
+      ? automaticPeriodBase(
+          profile.rates,
+          bounds.startDate,
+          bounds.endExclusiveDate,
+          openingDate,
+          matchingPlan,
+        )
       : null;
   // Use the agreed monthly divisor when known; otherwise the period plan,
   // or a clearly approximate 225-hour fallback. Never persist the fallback.
@@ -247,7 +258,8 @@ export function estimateSimpleEarningsPeriod(
   );
 
   let base: SimpleOvertimeAmount;
-  let paidMinutes = rate.paidMonthlyMinutes ?? (rate.unit === 'monthly' ? estimatedDivisor : null);
+  let paidMinutes =
+    rate.paidMonthlyMinutes ?? (rate.unit === 'monthly' ? estimatedDivisor : null);
   let basis: EstimateBasis = usesEstimatedDivisor
     ? matchingPlan?.totalMinutes
       ? 'planned_monthly_divisor_not_payroll'
@@ -262,7 +274,10 @@ export function estimateSimpleEarningsPeriod(
       base = autoBase.base;
       paidMinutes = autoBase.paidMinutes;
       basis =
-        partial && !unknownOpening && !transition && matchingPlan &&
+        partial &&
+        !unknownOpening &&
+        !transition &&
+        matchingPlan &&
         (rate.unit === 'daily' || (rate.unit === 'hourly' && rate.paidMonthlyMinutes === null))
           ? 'planned_partial_employment_not_payroll'
           : 'automatic_transition_not_payroll';

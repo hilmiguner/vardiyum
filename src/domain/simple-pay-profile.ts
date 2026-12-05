@@ -78,7 +78,8 @@ export function validateSimpleEmployment(value: SimpleEmployment): SimpleEmploym
     (value.startedOnKnown !== undefined && value.startedOnKnown !== false) ||
     (value.openingBalanceKnown !== undefined && value.openingBalanceKnown !== false) ||
     (value.openingBalanceReviewed !== undefined && value.openingBalanceReviewed !== true) ||
-    (value.openingBalanceKnown === false && (value.remainingAnnualLeaveDays !== 0 || value.openingBalanceReviewed))
+    (value.openingBalanceKnown === false &&
+      (value.remainingAnnualLeaveDays !== 0 || value.openingBalanceReviewed))
   )
     throw new Error('INVALID_OPTIONAL_EMPLOYMENT_DATA');
 
@@ -114,8 +115,10 @@ export function validateSimplePayRate(value: SimplePayRate): SimplePayRate {
   const net = integer(value.netMinorUnits, 1, MAX_MONEY, 'INVALID_NET_RATE');
   const gross = integer(value.grossMinorUnits, 1, MAX_MONEY, 'INVALID_GROSS_RATE');
   if (net > gross) throw new Error('NET_RATE_EXCEEDS_GROSS');
-  if ((value.grossKnown !== undefined && value.grossKnown !== false) ||
-      (value.grossKnown === false && net !== gross))
+  if (
+    (value.grossKnown !== undefined && value.grossKnown !== false) ||
+    (value.grossKnown === false && net !== gross)
+  )
     throw new Error('INVALID_UNKNOWN_GROSS');
   if (value.unit === 'daily' && value.paidMonthlyMinutes !== null)
     throw new Error('INVALID_DAILY_MONTHLY_MINUTES');

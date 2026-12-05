@@ -1371,7 +1371,14 @@ test('minimal profile can add a tracked leave balance later without inventing se
           openingBalanceKnown: false,
           openingDayEntriesExcluded: true,
         },
-        rates: [{ ...rate, effectiveFrom: '2026-07-01', grossMinorUnits: rate.netMinorUnits, grossKnown: false }],
+        rates: [
+          {
+            ...rate,
+            effectiveFrom: '2026-07-01',
+            grossMinorUnits: rate.netMinorUnits,
+            grossKnown: false,
+          },
+        ],
       },
       qualifyingLeaveServiceConfirmed: false,
       severance: { ...setup.setup.severance, qualifyingServiceConfirmed: false },
@@ -1379,19 +1386,37 @@ test('minimal profile can add a tracked leave balance later without inventing se
   });
   assert.equal(dashboard(initial).earnings.total.netMinorUnits, 4500000);
   assert.equal(dashboard(initial).severance.reason, 'service_history');
-  const corrected = await appendSimpleEarningsChange(store(db), 1,
-    buildEmploymentCorrection(initial, {
-      ...employmentCorrectionDraft(initial), balanceDate: '2026-07-25', remainingDays: '12', reason: 'Set balance',
-    }, '2026-07-25'),
+  const corrected = await appendSimpleEarningsChange(
+    store(db),
+    1,
+    buildEmploymentCorrection(
+      initial,
+      {
+        ...employmentCorrectionDraft(initial),
+        balanceDate: '2026-07-25',
+        remainingDays: '12',
+        reason: 'Set balance',
+      },
+      '2026-07-25',
+    ),
   );
   const later = await appendSimpleEarningsChange(store(db), 2, {
-    kind: 'put_leave', entry: { id: 'newannual', date: '2026-07-26', kind: 'annual', unpaidMinutes: null },
+    kind: 'put_leave',
+    entry: { id: 'newannual', date: '2026-07-26', kind: 'annual', unpaidMinutes: null },
   });
-  const balance = (saved) => displayedAnnualLeaveBalance(saved.inputs.profile.employment, saved.inputs.leave, '2026-08-02', false, saved.inputs.serviceReconciledThrough);
+  const balance = (saved) =>
+    displayedAnnualLeaveBalance(
+      saved.inputs.profile.employment,
+      saved.inputs.leave,
+      '2026-08-02',
+      false,
+      saved.inputs.serviceReconciledThrough,
+    );
   assert.deepEqual(balance(corrected), { days: 12, basis: 'recorded' });
   assert.deepEqual(balance(later), { days: 11, basis: 'recorded' });
   const historical = await appendSimpleEarningsChange(store(db), 3, {
-    kind: 'put_leave', entry: { id: 'oldannual', date: '2026-07-24', kind: 'annual', unpaidMinutes: null },
+    kind: 'put_leave',
+    entry: { id: 'oldannual', date: '2026-07-24', kind: 'annual', unpaidMinutes: null },
   });
   assert.equal(balance(historical), null);
   assert.deepEqual(await readSimpleEarnings(store(db)), historical);

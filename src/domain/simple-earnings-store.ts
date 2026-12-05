@@ -303,7 +303,8 @@ function apply(
         severance = { ...severance, qualifyingServiceConfirmed: false };
       }
       if (
-        (previous.inputs.serviceReconciledThrough !== undefined || inputs.profile.employment.openingBalanceReviewed) &&
+        (previous.inputs.serviceReconciledThrough !== undefined ||
+          inputs.profile.employment.openingBalanceReviewed) &&
         [before, after].some(
           (row) =>
             row?.kind === 'annual' && row.date <= inputs.profile.employment.leaveBalanceAsOf,

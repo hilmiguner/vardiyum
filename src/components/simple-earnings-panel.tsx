@@ -185,7 +185,12 @@ function SetupForm({
   const save = () => {
     if (lock.current) return;
     try {
-      const setup = buildSimpleSetup({ ...draft, leaveBalanceAsOf: date }, date, true, startDay);
+      const setup = buildSimpleSetup(
+        { ...draft, leaveBalanceAsOf: date },
+        date,
+        true,
+        startDay,
+      );
       lock.current = true;
       setBusy(true);
       void saveSimpleEarningsChange(0, { kind: 'setup', setup })
@@ -211,7 +216,10 @@ function SetupForm({
     <Panel>
       <Heading>{l('Ücret bilgilerini tanımla', 'Set up your pay')}</Heading>
       <Muted>
-        {l('Net ücretini gir, tahmini kazancını takip et.', 'Enter your net pay to track estimated earnings.')}
+        {l(
+          'Net ücretini gir, tahmini kazancını takip et.',
+          'Enter your net pay to track estimated earnings.',
+        )}
       </Muted>
       <Heading>{l('Ücret türü', 'Pay frequency')}</Heading>
       <Option
@@ -271,17 +279,28 @@ function SetupForm({
               'Take-home pay can change with deductions on gross pay.',
             )}
           </Muted>
-          {field('gross', l('Brüt ücret (isteğe bağlı, TL)', 'Gross pay (optional, TRY)'), true)}
+          {field(
+            'gross',
+            l('Brüt ücret (isteğe bağlı, TL)', 'Gross pay (optional, TRY)'),
+            true,
+          )}
           {field('startedOn', l('İşe giriş (isteğe bağlı)', 'Employment start (optional)'))}
           {field('birthDate', l('Doğum tarihi (isteğe bağlı)', 'Birth date (optional)'))}
-          {field('effectiveFrom', l('Ücret başlangıç tarihi (isteğe bağlı)', 'Rate start date (optional)'))}
+          {field(
+            'effectiveFrom',
+            l('Ücret başlangıç tarihi (isteğe bağlı)', 'Rate start date (optional)'),
+          )}
           <Muted>
             {l(
               'Tarih girmezsen ücret bu maaş döneminin başlangıcından takip edilir. İşe giriş tarihi olarak varsayılmaz.',
               'Without a date, pay tracking starts at the current pay period. This is not treated as your hire date.',
             )}
           </Muted>
-          {field('weeklyHours', l('Haftalık çalışma saati (isteğe bağlı)', 'Weekly work hours (optional)'), true)}
+          {field(
+            'weeklyHours',
+            l('Haftalık çalışma saati (isteğe bağlı)', 'Weekly work hours (optional)'),
+            true,
+          )}
           {draft.unit === 'daily' ? (
             <Field
               label={l('Günlük ücret saati (boş: 7,5)', 'Daily paid hours (blank: 7.5)')}
@@ -443,7 +462,10 @@ function Summary({
       'İzin kayıtları mevcut bakiyeyi aşıyor.',
       'Leave entries exceed the available balance.',
     ),
-    missing_gross: l('Kıdem tahmini için brüt ücret ekle.', 'Add gross pay for a severance estimate.'),
+    missing_gross: l(
+      'Kıdem tahmini için brüt ücret ekle.',
+      'Add gross pay for a severance estimate.',
+    ),
     benefits: l(
       'Kıdem için ek ücret bilgisi eksik.',
       'Severance needs additional pay details.',
@@ -514,31 +536,39 @@ function Summary({
         <Muted>
           {earnings.status === 'estimated' &&
           earnings.basis === 'automatic_transition_not_payroll'
-            ? l('Ücret tarihleri ve vardiya planına göre tahmin. Aylık saat bilinmiyorsa plan veya 225 saat kullanılır.', 'Estimated using rate dates and the shift plan. Unknown monthly hours use the plan or 225 hours.')
-            : earnings.status === 'estimated' && earnings.basis === 'estimated_monthly_divisor_not_payroll'
-              ? l('Aylık ücret için 225 saat varsayımıyla tahmin.', 'Estimated using 225 monthly hours.')
-              : earnings.status === 'estimated' && earnings.basis === 'planned_partial_employment_not_payroll'
             ? l(
-                'İşe girişten dönem sonuna kadar vardiya ve molalara göre tahmin. Ücretli dinlenme günleri dahil değildir.',
-                'Estimate from employment start to period end using shifts and breaks. Paid rest days are not included.',
+                'Ücret tarihleri ve vardiya planına göre tahmin. Aylık saat bilinmiyorsa plan veya 225 saat kullanılır.',
+                'Estimated using rate dates and the shift plan. Unknown monthly hours use the plan or 225 hours.',
               )
             : earnings.status === 'estimated' &&
-                (earnings.basis === 'planned_schedule_not_payroll' ||
-                  earnings.basis === 'planned_daily_wages_not_payroll')
+                earnings.basis === 'estimated_monthly_divisor_not_payroll'
               ? l(
-                  'Vardiya ve molalara göre tahmin. Ücretli dinlenme günleri dahil değildir.',
-                  'Estimate from shifts and breaks. Paid rest days are not included.',
+                  'Aylık ücret için 225 saat varsayımıyla tahmin.',
+                  'Estimated using 225 monthly hours.',
                 )
               : earnings.status === 'estimated' &&
-                  earnings.basis === 'planned_monthly_divisor_not_payroll'
+                  earnings.basis === 'planned_partial_employment_not_payroll'
                 ? l(
-                    'Mesai ve kesintiler vardiya planına göre tahmin edilir.',
-                    'Overtime and deductions are estimated from the shift plan.',
+                    'İşe girişten dönem sonuna kadar vardiya ve molalara göre tahmin. Ücretli dinlenme günleri dahil değildir.',
+                    'Estimate from employment start to period end using shifts and breaks. Paid rest days are not included.',
                   )
-                : l(
-                    'Tahmini tutar; resmi bordro değildir.',
-                    'Estimated amount; not an official payslip.',
-                  )}
+                : earnings.status === 'estimated' &&
+                    (earnings.basis === 'planned_schedule_not_payroll' ||
+                      earnings.basis === 'planned_daily_wages_not_payroll')
+                  ? l(
+                      'Vardiya ve molalara göre tahmin. Ücretli dinlenme günleri dahil değildir.',
+                      'Estimate from shifts and breaks. Paid rest days are not included.',
+                    )
+                  : earnings.status === 'estimated' &&
+                      earnings.basis === 'planned_monthly_divisor_not_payroll'
+                    ? l(
+                        'Mesai ve kesintiler vardiya planına göre tahmin edilir.',
+                        'Overtime and deductions are estimated from the shift plan.',
+                      )
+                    : l(
+                        'Tahmini tutar; resmi bordro değildir.',
+                        'Estimated amount; not an official payslip.',
+                      )}
         </Muted>
       </Panel>
       {!compact || showLeave ? (
@@ -559,7 +589,9 @@ function Summary({
               )}
             </Muted>
           ) : opening.openingBalanceKnown === false ? (
-            <Muted>{l('İstersen izin bakiyeni ekle.', 'Add your leave balance if you wish.')}</Muted>
+            <Muted>
+              {l('İstersen izin bakiyeni ekle.', 'Add your leave balance if you wish.')}
+            </Muted>
           ) : annualLeave.status === 'blocked' ? (
             <Muted>
               {knownOpeningBalance
@@ -569,7 +601,9 @@ function Summary({
           ) : null}
         </Panel>
       ) : null}
-      {!compact && opening.startedOnKnown !== false && simplePayRateOn(view.stored.inputs.profile, view.report.asOf)?.grossKnown !== false ? (
+      {!compact &&
+      opening.startedOnKnown !== false &&
+      simplePayRateOn(view.stored.inputs.profile, view.report.asOf)?.grossKnown !== false ? (
         <>
           <Panel>
             <Heading>{l('Tahmini brüt kıdem tazminatı', 'Estimated gross severance')}</Heading>
@@ -638,8 +672,11 @@ function PaySettingsForm({
   const history = stored.inputs.policyHistory ?? [];
   const lastPolicy = history[history.length - 1];
   const base = stored.inputs.confirmedBases?.find(
-    (row) => row.periodKey === period.periodKey && row.startDay === period.startDay &&
-      row.sourceSignature === simplePeriodBaseSource(stored.inputs.profile, period.periodKey, period.startDay),
+    (row) =>
+      row.periodKey === period.periodKey &&
+      row.startDay === period.startDay &&
+      row.sourceSignature ===
+        simplePeriodBaseSource(stored.inputs.profile, period.periodKey, period.startDay),
   );
   const [original, setOriginal] = useState(lastRate.effectiveFrom);
   const reason = l('Ücret bilgisi güncellendi', 'Pay details updated');
@@ -655,10 +692,20 @@ function PaySettingsForm({
     holidayPolicy: lastPolicy ? lastPolicy.holidayPolicy : stored.inputs.holidayPolicy,
     deductionPolicy: lastPolicy ? lastPolicy.deductionPolicy : stored.inputs.deductionPolicy,
   }));
-  const estimatedBase = view.report.earnings.status === 'estimated' ? view.report.earnings.base : null;
-  const [net, setNet] = useState(base || estimatedBase ? minorUnitsToInput((base ?? estimatedBase)!.netMinorUnits) : '');
+  const estimatedBase =
+    view.report.earnings.status === 'estimated' ? view.report.earnings.base : null;
+  const [net, setNet] = useState(
+    base || estimatedBase ? minorUnitsToInput((base ?? estimatedBase)!.netMinorUnits) : '',
+  );
   const [gross, setGross] = useState('');
-  const [paid, setPaid] = useState(durationInput(base?.paidMinutes ?? lastRate.paidMonthlyMinutes ?? view.plannedHours?.totalMinutes ?? 13_500));
+  const [paid, setPaid] = useState(
+    durationInput(
+      base?.paidMinutes ??
+        lastRate.paidMonthlyMinutes ??
+        view.plannedHours?.totalMinutes ??
+        13_500,
+    ),
+  );
   const money = (value: number) => formatMoneyMinor(value, 'TRY', locale);
   const editRate = <K extends keyof SimpleRateDraft>(key: K, value: SimpleRateDraft[K]) =>
     setRate((old) => ({ ...old, [key]: value }));
@@ -676,7 +723,13 @@ function PaySettingsForm({
                   stored,
                   period,
                   net,
-                  gross.trim() || minorUnitsToInput(Math.max(parseMoneyMinor(net), base?.grossMinorUnits ?? estimatedBase?.grossMinorUnits ?? 0)),
+                  gross.trim() ||
+                    minorUnitsToInput(
+                      Math.max(
+                        parseMoneyMinor(net),
+                        base?.grossMinorUnits ?? estimatedBase?.grossMinorUnits ?? 0,
+                      ),
+                    ),
                   paid,
                 );
       if (mode === 'rate' || mode === 'policy') {
@@ -777,7 +830,11 @@ function PaySettingsForm({
             onChange={(v) => editRate('net', v)}
           />
           <Action
-            label={showDetails ? l('Ek bilgileri gizle', 'Hide details') : l('Ek bilgiler (isteğe bağlı)', 'Optional details')}
+            label={
+              showDetails
+                ? l('Ek bilgileri gizle', 'Hide details')
+                : l('Ek bilgiler (isteğe bağlı)', 'Optional details')
+            }
             disabled={busy}
             onPress={() => setShowDetails((old) => !old)}
           />
@@ -831,7 +888,11 @@ function PaySettingsForm({
           ) : null}
           {mode === 'rate' ? (
             <Action
-              label={showHistory ? l('Ücret geçmişini gizle', 'Hide pay history') : l('Ücret geçmişi', 'Pay history')}
+              label={
+                showHistory
+                  ? l('Ücret geçmişini gizle', 'Hide pay history')
+                  : l('Ücret geçmişi', 'Pay history')
+              }
               disabled={busy}
               onPress={() => setShowHistory((old) => !old)}
             />
@@ -841,7 +902,10 @@ function PaySettingsForm({
               {[...rates].reverse().map((row) => (
                 <Muted key={row.effectiveFrom}>
                   {row.effectiveFrom} · {money(row.netMinorUnits)} {l('net', 'net')} /{' '}
-                  {row.grossKnown === false ? l('brüt belirtilmedi', 'gross not entered') : money(row.grossMinorUnits) + ' ' + l('brüt', 'gross')} ·{' '}
+                  {row.grossKnown === false
+                    ? l('brüt belirtilmedi', 'gross not entered')
+                    : money(row.grossMinorUnits) + ' ' + l('brüt', 'gross')}{' '}
+                  ·{' '}
                   {row.unit === 'monthly'
                     ? l('aylık', 'monthly')
                     : row.unit === 'daily'
@@ -954,14 +1018,21 @@ function PaySettingsForm({
             onChange={setNet}
           />
           <Action
-            label={showDetails ? l('Ek bilgileri gizle', 'Hide details') : l('Ek bilgiler (isteğe bağlı)', 'Optional details')}
+            label={
+              showDetails
+                ? l('Ek bilgileri gizle', 'Hide details')
+                : l('Ek bilgiler (isteğe bağlı)', 'Optional details')
+            }
             disabled={busy}
             onPress={() => setShowDetails((old) => !old)}
           />
           {showDetails ? (
             <>
               <Field
-                label={l('Temel brüt ücret (isteğe bağlı, TL)', 'Gross base pay (optional, TRY)')}
+                label={l(
+                  'Temel brüt ücret (isteğe bağlı, TL)',
+                  'Gross base pay (optional, TRY)',
+                )}
                 numeric
                 value={gross}
                 onChange={setGross}
@@ -1003,11 +1074,14 @@ function EmploymentCorrectionForm({
   const [draft, setDraft] = useState(() => ({
     ...employmentCorrectionDraft(view.stored),
     reason: l('İş ve izin bilgileri güncellendi', 'Employment and leave details updated'),
-    ...(view.stored.inputs.profile.employment.openingBalanceKnown === false ? { balanceDate: date } : {}),
+    ...(view.stored.inputs.profile.employment.openingBalanceKnown === false
+      ? { balanceDate: date }
+      : {}),
   }));
   const [showInitialRules, setShowInitialRules] = useState(false);
   const [showServiceDetails, setShowServiceDetails] = useState(
-    view.stored.qualifyingLeaveServiceConfirmed || view.stored.severance.qualifyingServiceConfirmed,
+    view.stored.qualifyingLeaveServiceConfirmed ||
+      view.stored.severance.qualifyingServiceConfirmed,
   );
   function set<K extends keyof EmploymentCorrectionDraft>(
     key: K,
@@ -1061,9 +1135,7 @@ function EmploymentCorrectionForm({
   };
   return (
     <Panel>
-      <Heading>
-        {l('İş, izin ve kıdem bilgileri', 'Employment, leave and severance')}
-      </Heading>
+      <Heading>{l('İş, izin ve kıdem bilgileri', 'Employment, leave and severance')}</Heading>
       <Muted>
         {l(
           'İşyerinden teyit ettiğin gerçek bilgileri gir. Hizmet süresi kesintileri varsa otomatik olarak hak kazandırdığı varsayılmaz.',
@@ -1084,9 +1156,21 @@ function EmploymentCorrectionForm({
         l('O tarihte kalan izin (gün)', 'Remaining leave on that date (days)'),
         true,
       )}
-      <Muted>{l('Seçilen tarihteki tüm izin kullanımlarını düşerek kalan bakiyeyi gir.', 'Enter the remaining balance after all leave used through the selected date.')}</Muted>
+      <Muted>
+        {l(
+          'Seçilen tarihteki tüm izin kullanımlarını düşerek kalan bakiyeyi gir.',
+          'Enter the remaining balance after all leave used through the selected date.',
+        )}
+      </Muted>
       <Action
-        label={showServiceDetails ? l('Kıdem ve izin ayrıntılarını gizle', 'Hide severance and leave details') : l('Kıdem ve izin hesabı (isteğe bağlı)', 'Severance and leave estimate (optional)')}
+        label={
+          showServiceDetails
+            ? l('Kıdem ve izin ayrıntılarını gizle', 'Hide severance and leave details')
+            : l(
+                'Kıdem ve izin hesabı (isteğe bağlı)',
+                'Severance and leave estimate (optional)',
+              )
+        }
         disabled={busy}
         onPress={() => setShowServiceDetails((old) => !old)}
       />
@@ -1147,7 +1231,10 @@ function EmploymentCorrectionForm({
         label={
           showInitialRules
             ? l('İlk ödeme kurallarını gizle', 'Hide initial payment rules')
-            : l('İlk ödeme kuralları (geçmiş kayıtlar)', 'Initial payment rules (historical records)')
+            : l(
+                'İlk ödeme kuralları (geçmiş kayıtlar)',
+                'Initial payment rules (historical records)',
+              )
         }
         disabled={busy}
         onPress={() => setShowInitialRules((old) => !old)}
@@ -1180,10 +1267,7 @@ function EmploymentCorrectionForm({
             onPress={() => set('deductionPolicy', null)}
           />
           <Option
-            label={l(
-              'İzin alınan süre kadar',
-              'For the time taken off',
-            )}
+            label={l('İzin alınan süre kadar', 'For the time taken off')}
             selected={draft.deductionPolicy === 'confirmed_paid_minutes'}
             onPress={() => set('deductionPolicy', 'confirmed_paid_minutes')}
           />
@@ -1446,21 +1530,34 @@ function ReadyEarnings({
           disabled={busy}
           onPress={() => setSettings('policy')}
         />
-        <Muted>{l('Mesai ve ücretsiz izin kesintisi.', 'Overtime and unpaid leave deductions.')}</Muted>
+        <Muted>
+          {l('Mesai ve ücretsiz izin kesintisi.', 'Overtime and unpaid leave deductions.')}
+        </Muted>
         <Action
           label={l('Mevcut ücret kaydını düzelt', 'Correct an existing pay record')}
           disabled={busy}
           onPress={() => setSettings('correct_rate')}
         />
-        <Muted>{l('Yanlış girilmiş ücret bilgileri.', 'Incorrectly entered pay details.')}</Muted>
+        <Muted>
+          {l('Yanlış girilmiş ücret bilgileri.', 'Incorrectly entered pay details.')}
+        </Muted>
         <Action
           label={l('İş, izin ve kıdem bilgileri', 'Employment, leave and severance')}
           disabled={busy}
           onPress={() => setSettings('employment')}
         />
-        <Muted>{l('İşe giriş, izin bakiyesi, hizmet süresi ve yan haklar.', 'Employment start, leave balance, service and benefits.')}</Muted>
+        <Muted>
+          {l(
+            'İşe giriş, izin bakiyesi, hizmet süresi ve yan haklar.',
+            'Employment start, leave balance, service and benefits.',
+          )}
+        </Muted>
         {onLegacy ? (
-          <Action label={l('Eski kazanç raporları', 'Legacy earnings reports')} disabled={busy} onPress={onLegacy} />
+          <Action
+            label={l('Eski kazanç raporları', 'Legacy earnings reports')}
+            disabled={busy}
+            onPress={onLegacy}
+          />
         ) : null}
         <Action label={l('Geri', 'Back')} disabled={busy} onPress={() => setSettings(null)} />
       </Panel>
@@ -1543,7 +1640,10 @@ function ReadyEarnings({
             />
             {canConfirmBase ? (
               <Action
-                label={l('Dönem tahminini düzelt (isteğe bağlı)', 'Adjust period estimate (optional)')}
+                label={l(
+                  'Dönem tahminini düzelt (isteğe bağlı)',
+                  'Adjust period estimate (optional)',
+                )}
                 disabled={!!editor || busy}
                 onPress={() => setSettings('base')}
               />

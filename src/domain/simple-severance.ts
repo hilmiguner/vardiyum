@@ -31,7 +31,13 @@ export interface SeveranceInput {
 export type SeveranceEstimate =
   | {
       status: 'blocked';
-      reason: 'service_history' | 'missing_rate' | 'missing_paid_hours' | 'missing_gross' | 'benefits' | 'cap';
+      reason:
+        | 'service_history'
+        | 'missing_rate'
+        | 'missing_paid_hours'
+        | 'missing_gross'
+        | 'benefits'
+        | 'cap';
     }
   | { status: 'not_eligible'; reason: 'under_one_year' | 'termination' }
   | {

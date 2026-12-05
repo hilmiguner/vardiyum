@@ -45,7 +45,10 @@ export function employmentCorrectionDraft(
     birthDate: employment.birthDate ?? '',
     initialEffectiveFrom: stored.inputs.profile.rates[0].effectiveFrom,
     balanceDate: employment.leaveBalanceAsOf,
-    remainingDays: employment.openingBalanceKnown === false ? '' : String(employment.remainingAnnualLeaveDays),
+    remainingDays:
+      employment.openingBalanceKnown === false
+        ? ''
+        : String(employment.remainingAnnualLeaveDays),
     annualOverride:
       employment.annualLeaveDaysOverride === null
         ? ''
@@ -81,16 +84,19 @@ export function buildEmploymentCorrection(
     birthDate: draft.birthDate.trim() || null,
     leaveBalanceAsOf: balanceDate,
     remainingAnnualLeaveDays: remainingDays,
-    ...(!balanceKnown ? { openingBalanceKnown: false as const } : { openingBalanceReviewed: true as const }),
+    ...(!balanceKnown
+      ? { openingBalanceKnown: false as const }
+      : { openingBalanceReviewed: true as const }),
     ...(previous.openingDayEntriesExcluded &&
-      balanceDate === previous.leaveBalanceAsOf &&
-      remainingDays === previous.remainingAnnualLeaveDays &&
-      (previous.openingBalanceKnown !== false) === balanceKnown
+    balanceDate === previous.leaveBalanceAsOf &&
+    remainingDays === previous.remainingAnnualLeaveDays &&
+    (previous.openingBalanceKnown !== false) === balanceKnown
       ? { openingDayEntriesExcluded: true as const }
       : {}),
     annualLeaveDaysOverride: draft.annualOverride.trim() ? whole(draft.annualOverride) : null,
   };
-  const initialEffectiveFrom = draft.initialEffectiveFrom.trim() || stored.inputs.profile.rates[0].effectiveFrom;
+  const initialEffectiveFrom =
+    draft.initialEffectiveFrom.trim() || stored.inputs.profile.rates[0].effectiveFrom;
   const checked = validateSimplePayProfile({
     employment,
     rates: stored.inputs.profile.rates.map((row, index) =>

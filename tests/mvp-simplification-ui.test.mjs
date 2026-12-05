@@ -67,9 +67,9 @@ test('earnings groups three corrections under a single update entry without merg
     );
     assert.ok(hub.includes("setSettings('" + mode + "')"));
   }
-  assert.ok(source.includes("buildRateCorrection(stored, original, rate, reason, date)"));
-  assert.ok(source.includes("buildPolicyChange(stored, policy, date)"));
-  assert.ok(source.includes("buildEmploymentCorrection(view.stored, draft, date)"));
+  assert.ok(source.includes('buildRateCorrection(stored, original, rate, reason, date)'));
+  assert.ok(source.includes('buildPolicyChange(stored, policy, date)'));
+  assert.ok(source.includes('buildEmploymentCorrection(view.stored, draft, date)'));
 });
 
 test('unpaid leave copy and optional historical rules preserve the original policy value', () => {
@@ -93,7 +93,10 @@ test('blocked severance explains unpaid leave review without bypassing service c
 
 test('minimal earnings setup keeps optional personal and gross inputs behind details', () => {
   const source = read('src/components/simple-earnings-panel.tsx');
-  const setup = source.slice(source.indexOf('function SetupForm('), source.indexOf('function Summary('));
+  const setup = source.slice(
+    source.indexOf('function SetupForm('),
+    source.indexOf('function Summary('),
+  );
   const optional = setup.indexOf('{details ? (');
   assert.ok(optional > 0);
   const net = setup.search(/\bfield\s*\(\s*'net'\s*,/);
