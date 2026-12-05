@@ -483,11 +483,6 @@ function Summary({
         <Muted>
           {view.period.startDate} – {view.period.endDateInclusive}
         </Muted>
-        {view.planObservedOn ? (
-          <Muted>
-            {l('Kaydedilmiş vardiya planı', 'Recorded shift plan')} · {view.planObservedOn}
-          </Muted>
-        ) : null}
         {earnings.status === 'estimated' ? (
           <>
             <Text style={{ color: c.text, fontSize: 30, fontWeight: '800' }}>
@@ -519,7 +514,7 @@ function Summary({
         <Muted>
           {earnings.status === 'estimated' &&
           earnings.basis === 'automatic_transition_not_payroll'
-            ? l('Ücret değişikliği ve tarih aralıklarına göre otomatik tahmin; varsa vardiya planı kullanılır.', 'Automatic estimate by rate dates, using the shift plan when available.')
+            ? l('Ücret tarihleri ve vardiya planına göre tahmin. Aylık saat bilinmiyorsa plan veya 225 saat kullanılır.', 'Estimated using rate dates and the shift plan. Unknown monthly hours use the plan or 225 hours.')
             : earnings.status === 'estimated' && earnings.basis === 'estimated_monthly_divisor_not_payroll'
               ? l('Aylık ücret için 225 saat varsayımıyla tahmin.', 'Estimated using 225 monthly hours.')
               : earnings.status === 'estimated' && earnings.basis === 'planned_partial_employment_not_payroll'
@@ -643,7 +638,8 @@ function PaySettingsForm({
   const history = stored.inputs.policyHistory ?? [];
   const lastPolicy = history[history.length - 1];
   const base = stored.inputs.confirmedBases?.find(
-    (row) => row.periodKey === period.periodKey && row.startDay === period.startDay,
+    (row) => row.periodKey === period.periodKey && row.startDay === period.startDay &&
+      row.sourceSignature === simplePeriodBaseSource(stored.inputs.profile, period.periodKey, period.startDay),
   );
   const [original, setOriginal] = useState(lastRate.effectiveFrom);
   const reason = l('Ücret bilgisi güncellendi', 'Pay details updated');
@@ -1010,6 +1006,9 @@ function EmploymentCorrectionForm({
     ...(view.stored.inputs.profile.employment.openingBalanceKnown === false ? { balanceDate: date } : {}),
   }));
   const [showInitialRules, setShowInitialRules] = useState(false);
+  const [showServiceDetails, setShowServiceDetails] = useState(
+    view.stored.qualifyingLeaveServiceConfirmed || view.stored.severance.qualifyingServiceConfirmed,
+  );
   function set<K extends keyof EmploymentCorrectionDraft>(
     key: K,
     value: EmploymentCorrectionDraft[K],
@@ -1086,55 +1085,64 @@ function EmploymentCorrectionForm({
         true,
       )}
       <Muted>{l('Seçilen tarihteki tüm izin kullanımlarını düşerek kalan bakiyeyi gir.', 'Enter the remaining balance after all leave used through the selected date.')}</Muted>
-      {field(
-        'annualOverride',
-        l(
-          'Sözleşmede daha yüksek izin hakkı (boş: yok)',
-          'Higher contractual leave days (blank: none)',
-        ),
-        true,
-      )}
-      <Heading>{l('Hizmet süresi', 'Qualifying service')}</Heading>
-      <Muted>
-        {l('Onay tarihi: ', 'Review date: ')}
-        {date}
-      </Muted>
-      <Option
-        label={l(
-          'Yıllık izin için hizmet süremi teyit ettim',
-          'I confirmed my qualifying annual-leave service',
-        )}
-        selected={draft.leaveService}
-        onPress={() => set('leaveService', !draft.leaveService)}
+      <Action
+        label={showServiceDetails ? l('Kıdem ve izin ayrıntılarını gizle', 'Hide severance and leave details') : l('Kıdem ve izin hesabı (isteğe bağlı)', 'Severance and leave estimate (optional)')}
+        disabled={busy}
+        onPress={() => setShowServiceDetails((old) => !old)}
       />
-      <Option
-        label={l(
-          'Kıdem için hizmet süremi teyit ettim',
-          'I confirmed my qualifying severance service',
-        )}
-        selected={draft.severanceService}
-        onPress={() => set('severanceService', !draft.severanceService)}
-      />
-      <Muted>
-        {l(
-          'Ücretsiz izinler dahil bugüne kadar kesintisiz hak kazandıran hizmet süreni işyerinden teyit ettiysen ilgili onayı işaretle. Emin değilsen boş bırak.',
-          'Select each confirmation only if your employer confirmed uninterrupted qualifying service through today, including unpaid leave. Leave unchecked if unsure.',
-        )}
-      </Muted>
-      <Heading>{l('Kıdem bilgileri', 'Severance details')}</Heading>
-      {field(
-        'benefits',
-        l(
-          'Kıdeme dahil aylık brüt yan hak (boş: bilinmiyor, yoksa 0)',
-          'Eligible monthly gross benefits (unknown blank, none 0)',
-        ),
-        true,
-      )}
-      {field(
-        'compensationDays',
-        l('Sözleşmedeki kıdem günü/yıl', 'Contractual severance days/year'),
-        true,
-      )}
+      {showServiceDetails ? (
+        <>
+          {field(
+            'annualOverride',
+            l(
+              'Sözleşmede daha yüksek izin hakkı (boş: yok)',
+              'Higher contractual leave days (blank: none)',
+            ),
+            true,
+          )}
+          <Heading>{l('Hizmet süresi', 'Qualifying service')}</Heading>
+          <Muted>
+            {l('Onay tarihi: ', 'Review date: ')}
+            {date}
+          </Muted>
+          <Option
+            label={l(
+              'Yıllık izin için hizmet süremi teyit ettim',
+              'I confirmed my qualifying annual-leave service',
+            )}
+            selected={draft.leaveService}
+            onPress={() => set('leaveService', !draft.leaveService)}
+          />
+          <Option
+            label={l(
+              'Kıdem için hizmet süremi teyit ettim',
+              'I confirmed my qualifying severance service',
+            )}
+            selected={draft.severanceService}
+            onPress={() => set('severanceService', !draft.severanceService)}
+          />
+          <Muted>
+            {l(
+              'Ücretsiz izinler dahil bugüne kadar kesintisiz hak kazandıran hizmet süreni işyerinden teyit ettiysen ilgili onayı işaretle. Emin değilsen boş bırak.',
+              'Select each confirmation only if your employer confirmed uninterrupted qualifying service through today, including unpaid leave. Leave unchecked if unsure.',
+            )}
+          </Muted>
+          <Heading>{l('Kıdem bilgileri', 'Severance details')}</Heading>
+          {field(
+            'benefits',
+            l(
+              'Kıdeme dahil aylık brüt yan hak (boş: bilinmiyor, yoksa 0)',
+              'Eligible monthly gross benefits (unknown blank, none 0)',
+            ),
+            true,
+          )}
+          {field(
+            'compensationDays',
+            l('Sözleşmedeki kıdem günü/yıl', 'Contractual severance days/year'),
+            true,
+          )}
+        </>
+      ) : null}
       <Action
         label={
           showInitialRules
@@ -1192,6 +1200,7 @@ function ReadyEarnings({
   date,
   refresh,
   onPeriod,
+  onLegacy,
   selectedDate,
   selectedTemplate,
 }: {
@@ -1199,6 +1208,7 @@ function ReadyEarnings({
   date: string;
   refresh: () => void;
   onPeriod: (key: string | undefined) => void;
+  onLegacy?: () => void;
   selectedDate?: string;
   selectedTemplate?: ShiftTemplate | null;
 }) {
@@ -1449,6 +1459,9 @@ function ReadyEarnings({
           onPress={() => setSettings('employment')}
         />
         <Muted>{l('İşe giriş, izin bakiyesi, hizmet süresi ve yan haklar.', 'Employment start, leave balance, service and benefits.')}</Muted>
+        {onLegacy ? (
+          <Action label={l('Eski kazanç raporları', 'Legacy earnings reports')} disabled={busy} onPress={onLegacy} />
+        ) : null}
         <Action label={l('Geri', 'Back')} disabled={busy} onPress={() => setSettings(null)} />
       </Panel>
     );
@@ -1725,7 +1738,10 @@ export function SimpleEarningsContent({
           <Action label={l('Yeniden dene', 'Retry')} onPress={refresh} />
         </Panel>
       ) : state.view.status === 'unconfigured' ? (
-        <SetupForm date={date} startDay={state.view.startDay} onSaved={refresh} />
+        <>
+          <SetupForm date={date} startDay={state.view.startDay} onSaved={refresh} />
+          <Action label={l('Eski raporlar', 'Legacy reports')} onPress={onLegacy} />
+        </>
       ) : (
         <ReadyEarnings
           key={
@@ -1739,20 +1755,9 @@ export function SimpleEarningsContent({
           date={date}
           refresh={refresh}
           onPeriod={setPeriodKey}
+          onLegacy={onLegacy}
         />
       )}
-      <Panel>
-        <Muted>
-          {l(
-            'Önceki kazanç ve çalışma kayıtların korunur. Eski raporlar ayrı hesaplanır; yeni tahmine eklenmez.',
-            'Your previous earnings and work records are retained. Legacy reports are separate and are not added to the new estimate.',
-          )}
-        </Muted>
-        <Action
-          label={l('Eski kazanç raporları', 'Legacy earnings reports')}
-          onPress={onLegacy}
-        />
-      </Panel>
     </>
   );
 }
