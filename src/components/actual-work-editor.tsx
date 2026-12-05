@@ -8,6 +8,7 @@ import { possibleUtcInstants, type FoldChoice } from '../domain/zoned-shift-time
 import { loadActualWork, removeActualWork, storeActualWork } from '../data/work-repository';
 import { usePalette } from '../theme/colors';
 import { Action, Heading, Muted, Panel } from './ui';
+import { NativeDateField } from './native-date-field';
 
 interface Props {
   date: string;
@@ -178,7 +179,15 @@ export function ActualWorkEditor({ date, template, timeZone }: Props) {
         {field(t('actualEndClock'), endClock, setEndClock, 5)}
       </View>
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        {field(t('actualEndDate'), endDate, setEndDate, 10)}
+        <View style={{ flex: 1 }}>
+          <NativeDateField
+            label={t('actualEndDate')}
+            value={endDate}
+            onChange={setEndDate}
+            minimum={date}
+            maximum={addCalendarDays(date, 3)}
+          />
+        </View>
         {field(t('actualBreak'), breakText, setBreakText, 4)}
       </View>
       {renderClockChoice(t('actualStartClock'), date, startClock, startChoice, setStartChoice)}

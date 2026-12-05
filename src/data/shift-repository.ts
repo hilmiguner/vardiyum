@@ -1,4 +1,6 @@
 import { getDatabase } from './database';
+import type { SQLiteDatabase } from 'expo-sqlite';
+import { readDeviceTimeZone } from '../services/device-time-zone';
 import {
   DEFAULT_TEMPLATES,
   type DayOverride,
@@ -36,7 +38,13 @@ interface OverrideRow {
 }
 
 export async function loadSchedule(): Promise<ShiftSchedule> {
-  const db = await getDatabase();
+  return loadScheduleFrom(await getDatabase());
+}
+
+/** Read from the caller's transaction so a plan snapshot cannot mix schedule revisions. */
+export async function loadScheduleFrom(
+  db: Pick<SQLiteDatabase, 'getFirstAsync' | 'getAllAsync'>,
+): Promise<ShiftSchedule> {
   const row = await db.getFirstAsync<PatternRow>(
     'SELECT anchor_date, timezone_id FROM shift_patterns WHERE id = ?',
     PRIMARY_ID,
@@ -57,8 +65,7 @@ export async function loadSchedule(): Promise<ShiftSchedule> {
     breakMinutes: entry.break_minutes,
     isRestDay: entry.is_rest_day === 1,
   }));
-  const timeZone =
-    row?.timezone_id || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const timeZone = row?.timezone_id || readDeviceTimeZone() || 'UTC';
   let pattern: ShiftPattern | null = null;
   if (row) {
     const days = await db.getAllAsync<DayRow>(
@@ -88,11 +95,43 @@ export async function loadSchedule(): Promise<ShiftSchedule> {
 export async function saveScheduleConfig(
   patternInput: ShiftPattern,
   templateInput: readonly ShiftTemplate[],
+  removedTemplateIds: readonly string[] = [],
 ): Promise<void> {
   const { pattern, templates } = validateScheduleConfig(patternInput, templateInput);
   const db = await getDatabase();
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const timeZone = readDeviceTimeZone() || 'UTC';
   await db.withExclusiveTransactionAsync(async (tx) => {
+    const existing = await tx.getAllAsync<{ id: string }>('SELECT id FROM shift_templates');
+    const nextIds = new Set(templates.map((item) => item.id));
+    const removedIds = new Set(removedTemplateIds);
+    for (const { id } of existing) {
+      if (!nextIds.has(id) && !removedIds.has(id)) throw new Error('STALE_SHIFT_TEMPLATE_LIST');
+    }
+    for (const id of removedIds) {
+      if (nextIds.has(id) || !existing.some((item) => item.id === id))
+        throw new Error('INVALID_SHIFT_TEMPLATE_REMOVAL');
+      const override = await tx.getFirstAsync<{ date: string }>(
+        'SELECT date FROM day_overrides WHERE shift_code = ? LIMIT 1',
+        id,
+      );
+      if (override) throw new Error('SHIFT_TEMPLATE_IN_USE');
+    }
+    if (removedIds.size) {
+      const routineRows = await tx.getAllAsync<{ recurrence_json: string }>(
+        'SELECT recurrence_json FROM routine_rules',
+      );
+      for (const row of routineRows) {
+        let recurrence: { shiftIds?: unknown };
+        try {
+          recurrence = JSON.parse(row.recurrence_json) as { shiftIds?: unknown };
+        } catch {
+          throw new Error('INVALID_STORED_RECURRENCE');
+        }
+        if (!Array.isArray(recurrence.shiftIds)) throw new Error('INVALID_STORED_RECURRENCE');
+        if (recurrence.shiftIds.some((id) => removedIds.has(id)))
+          throw new Error('SHIFT_USED_BY_ROUTINE');
+      }
+    }
     for (const entry of templates) {
       await tx.runAsync(
         `INSERT INTO shift_templates (
@@ -135,6 +174,10 @@ export async function saveScheduleConfig(
         shiftId,
       );
     }
+    for (const id of removedIds) {
+      const removed = await tx.runAsync('DELETE FROM shift_templates WHERE id = ?', id);
+      if (removed.changes !== 1) throw new Error('SHIFT_TEMPLATE_NOT_FOUND');
+    }
   });
 }
 
@@ -163,7 +206,7 @@ export async function saveDayOverride(
 
 /**
  * Changes the interpretation of local shift times for the entire repeating
- * schedule only after explicit user confirmation. Historical actual UTC work
+ * schedule when the phone zone changes. Historical actual UTC work
  * sessions remain immutable; old fold policies fail signature validation.
  */
 export async function changeScheduleTimeZone(nextTimeZone: string): Promise<void> {
@@ -177,14 +220,20 @@ export async function changeScheduleTimeZone(nextTimeZone: string): Promise<void
   }
   const db = await getDatabase();
   await db.withExclusiveTransactionAsync(async (tx) => {
+    const previous = await tx.getFirstAsync<{ timezone_id: string }>(
+      'SELECT timezone_id FROM shift_patterns WHERE id = ?',
+      PRIMARY_ID,
+    );
+    if (!previous) throw new Error('SCHEDULE_NOT_CONFIGURED');
+    if (previous.timezone_id === nextTimeZone) return;
     const result = await tx.runAsync(
       'UPDATE shift_patterns SET timezone_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
       nextTimeZone,
       PRIMARY_ID,
     );
     if (result.changes !== 1) throw new Error('SCHEDULE_NOT_CONFIGURED');
-    // Keep each configured reminder bound to the schedule zone after the user's
-    // explicit zone-change confirmation. The changed revision invalidates
+    // Keep each configured reminder bound to the updated device zone.
+    // The changed revision invalidates
     // pending OS notification keys so the coordinator can replace them.
     await tx.runAsync(
       `UPDATE routine_rules
