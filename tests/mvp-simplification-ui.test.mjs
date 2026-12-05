@@ -96,9 +96,13 @@ test('minimal earnings setup keeps optional personal and gross inputs behind det
   const setup = source.slice(source.indexOf('function SetupForm('), source.indexOf('function Summary('));
   const optional = setup.indexOf('{details ? (');
   assert.ok(optional > 0);
-  assert.ok(setup.indexOf("'net',") < optional);
+  const net = setup.search(/\bfield\s*\(\s*'net'\s*,/);
+  assert.ok(net >= 0 && net < optional);
   for (const key of ['gross', 'startedOn', 'birthDate', 'weeklyHours']) {
-    assert.ok(setup.indexOf("field('" + key + "'") > optional);
+    const field = new RegExp("\\bfield\\s*\\(\\s*'" + key + "'\\s*,", 'g');
+    const matches = [...setup.matchAll(field)];
+    assert.equal(matches.length, 1, key);
+    assert.ok(matches[0].index > optional, key);
   }
   assert.ok(source.includes('Dönem tahminini düzelt (isteğe bağlı)'));
 });

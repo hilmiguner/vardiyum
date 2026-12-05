@@ -580,8 +580,19 @@ test('mid-period new hire gets a shared plan estimate for a custom 26 to 25 pay 
   assert.equal(view.period.periodKey, '2026-07');
   assert.equal(view.report.earnings.basis, 'planned_partial_employment_not_payroll');
   assert.equal(view.report.earnings.base.netMinorUnits, 11 * 150000);
-  const past = await loadSimpleEarningsViewFromSources('2026-09-01', sources, '2026-07');
-  assert.equal(past.report.earnings.reason, 'partial_employment_period');
+  const past = await loadSimpleEarningsViewFromSources(
+    '2026-09-01',
+    {
+      ...sources,
+      readSchedule: async () => {
+        throw Error('HISTORICAL_READ_OF_LIVE_SCHEDULE');
+      },
+    },
+    '2026-07',
+  );
+  assert.equal(past.plannedHours, null);
+  assert.equal(past.report.earnings.status, 'blocked');
+  assert.equal(past.report.earnings.reason, 'missing_paid_hours');
 });
 
 test('minimal setup requires only the net wage and keeps missing personal facts explicit', () => {
