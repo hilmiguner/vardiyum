@@ -99,10 +99,13 @@ test('MVP Turkish pay uses TL for display only; legacy and English currency labe
 test('approved polish separates pay settings and secondary cancel from primary actions', () => {
   const source = read('src/components/simple-earnings-panel.tsx');
   assert.ok(source.includes("{l('Maaş', 'Pay')}"));
-  assert.ok(source.includes("onPress={() => setSettings(true)}"));
+  assert.ok(source.includes('onPress={() => setSettings(true)}'));
   assert.ok(!source.includes('>⚙</Text>'));
   assert.equal((source.match(/<CancelAction\b/g) ?? []).length, 2);
-  const cancel = source.slice(source.indexOf('function CancelAction('), source.indexOf('function Option('));
+  const cancel = source.slice(
+    source.indexOf('function CancelAction('),
+    source.indexOf('function Option('),
+  );
   assert.ok(cancel.includes('borderColor: c.border'));
   assert.ok(!cancel.includes('backgroundColor: c.accent'));
 });
