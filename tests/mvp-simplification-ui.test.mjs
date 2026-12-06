@@ -53,12 +53,27 @@ test('Calendar refreshes civil day at midnight and foreground without moving sel
 
 test('approved MVP earnings exposes only pay, remaining leave and entry controls', () => {
   const source = read('src/components/simple-earnings-panel.tsx');
-  for (const label of ['Aylık net maaş (TL)', 'Kalan yıllık izin', 'Maaş geçmişi',
-    'Mesai / izin ekle', 'Normal mesai (1,5×)', 'Tatil mesaisi', 'Ücretsiz izin']) {
+  for (const label of [
+    'Aylık net maaş (TL)',
+    'Kalan yıllık izin',
+    'Maaş geçmişi',
+    'Mesai / izin ekle',
+    'Normal mesai (1,5×)',
+    'Tatil mesaisi',
+    'Ücretsiz izin',
+  ]) {
     assert.ok(source.includes(label), label);
   }
-  for (const label of ['Kıdem', 'Brüt ücret', 'Doğum tarihi', 'İşe giriş', 'Dönem tahminini düzelt',
-    'Ödeme kuralları', 'Eski raporlar', 'Eski kazanç raporları']) {
+  for (const label of [
+    'Kıdem',
+    'Brüt ücret',
+    'Doğum tarihi',
+    'İşe giriş',
+    'Dönem tahminini düzelt',
+    'Ödeme kuralları',
+    'Eski raporlar',
+    'Eski kazanç raporları',
+  ]) {
     assert.ok(!source.includes(label), label);
   }
   assert.ok(!source.includes('onLegacy'));

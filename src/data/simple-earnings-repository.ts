@@ -38,7 +38,10 @@ export async function saveSimpleEarningsChange(revision: number, change: SimpleE
 }
 
 /** Save both visible settings atomically with existing journal event types. */
-export async function saveSimpleEarningsChanges(revision: number, changes: readonly SimpleEarningsChange[]) {
+export async function saveSimpleEarningsChanges(
+  revision: number,
+  changes: readonly SimpleEarningsChange[],
+) {
   return appendSimpleEarningsChanges(await store(), revision, changes);
 }
 

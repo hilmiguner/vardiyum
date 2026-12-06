@@ -41,10 +41,7 @@ export default function EarningsScreen() {
       title={t('earnings')}
       subtitle={tr ? 'Maaş, mesai ve izin takibi' : 'Pay, overtime and leave'}
     >
-      <SimpleEarningsContent
-        date={calendarDateInZone(schedule.timeZone, new Date(clock))}
-      />
+      <SimpleEarningsContent date={calendarDateInZone(schedule.timeZone, new Date(clock))} />
     </Page>
   );
 }
-

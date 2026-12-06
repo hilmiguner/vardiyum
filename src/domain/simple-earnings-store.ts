@@ -452,7 +452,9 @@ export function appendSimpleEarningsChanges(
   changes: readonly SimpleEarningsChange[],
 ): Promise<SimpleStoredEarnings> {
   return store.withExclusiveTransaction(async (tx) => {
-    const nested: SimpleEarningsStore = { withExclusiveTransaction: (operation) => operation(tx) };
+    const nested: SimpleEarningsStore = {
+      withExclusiveTransaction: (operation) => operation(tx),
+    };
     let saved = await readSimpleEarnings(nested);
     if (!saved || saved.revision !== expectedRevision) throw new Error('STALE_SIMPLE_REVISION');
     for (const change of changes) {

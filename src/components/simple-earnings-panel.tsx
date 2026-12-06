@@ -3,7 +3,10 @@ import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useRouter } from 'expo-router';
 
-import { saveSimpleEarningsChange, saveSimpleEarningsChanges } from '../data/simple-earnings-repository';
+import {
+  saveSimpleEarningsChange,
+  saveSimpleEarningsChanges,
+} from '../data/simple-earnings-repository';
 import type { SimpleEarningsView } from '../domain/simple-earnings-view';
 import { formatMoneyMinor, minorUnitsToInput } from '../domain/money-text';
 import { buildMvpPaySetup, buildMvpPayChanges, mvpLeaveDays } from '../domain/simple-mvp-pay';
@@ -108,8 +111,14 @@ function Option({
 }
 
 function SetupForm({
-  date, startDay, onSaved,
-}: { date: string; startDay: number; onSaved: () => void }) {
+  date,
+  startDay,
+  onSaved,
+}: {
+  date: string;
+  startDay: number;
+  onSaved: () => void;
+}) {
   const { l } = useCopy();
   const [net, setNet] = useState('');
   const [days, setDays] = useState('');
@@ -124,32 +133,61 @@ function SetupForm({
       void saveSimpleEarningsChange(0, { kind: 'setup', setup })
         .then(onSaved)
         .catch(() => Alert.alert(l('Kayıt başarısız.', 'Could not save.')))
-        .finally(() => { lock.current = false; setBusy(false); });
+        .finally(() => {
+          lock.current = false;
+          setBusy(false);
+        });
     } catch {
-      Alert.alert(l('Maaş ve izin bilgilerini kontrol et.', 'Check your pay and leave balance.'));
+      Alert.alert(
+        l('Maaş ve izin bilgilerini kontrol et.', 'Check your pay and leave balance.'),
+      );
     }
   };
   return (
     <Panel>
       <Heading>{l('Maaş ve izin ayarları', 'Pay and leave settings')}</Heading>
-      <Field label={l('Aylık net maaş (TL)', 'Monthly net pay (TRY)')} value={net} onChange={setNet} numeric />
-      <Field label={l('Kalan yıllık izin (gün, isteğe bağlı)', 'Remaining annual leave (days, optional)')} value={days} onChange={setDays} numeric />
-      <Muted>{l('İzin bakiyeni dilediğin zaman güncelleyebilirsin.', 'You can update your leave balance anytime.')}</Muted>
+      <Field
+        label={l('Aylık net maaş (TL)', 'Monthly net pay (TRY)')}
+        value={net}
+        onChange={setNet}
+        numeric
+      />
+      <Field
+        label={l(
+          'Kalan yıllık izin (gün, isteğe bağlı)',
+          'Remaining annual leave (days, optional)',
+        )}
+        value={days}
+        onChange={setDays}
+        numeric
+      />
+      <Muted>
+        {l(
+          'İzin bakiyeni dilediğin zaman güncelleyebilirsin.',
+          'You can update your leave balance anytime.',
+        )}
+      </Muted>
       <Action label={l('Kaydet', 'Save')} onPress={save} disabled={busy} />
     </Panel>
   );
 }
 
-function Summary({ view, compact = false, showLeave = false }: {
+function Summary({
+  view,
+  compact = false,
+  showLeave = false,
+}: {
   view: Extract<SimpleEarningsView, { status: 'ready' }>;
-  compact?: boolean; showLeave?: boolean;
+  compact?: boolean;
+  showLeave?: boolean;
 }) {
   const { l, locale } = useCopy();
   const c = usePalette();
   const { earnings } = view.report;
   const days = mvpLeaveDays(view.stored, view.report.asOf);
   const minutes = simplePeriodEntries(view.stored, view.period).reduce(
-    (sum, row) => sum + (row.type === 'overtime' ? row.entry.minutes : 0), 0,
+    (sum, row) => sum + (row.type === 'overtime' ? row.entry.minutes : 0),
+    0,
   );
   const money = (amount: number) => formatMoneyMinor(amount, 'TRY', locale);
   const line = (label: string, value: string, color = '#FFFFFF') => (
@@ -161,7 +199,9 @@ function Summary({ view, compact = false, showLeave = false }: {
   return (
     <>
       <View style={{ backgroundColor: '#173F35', borderRadius: 20, padding: 18, gap: 12 }}>
-        <Text style={{ color: '#BBDDD0', fontSize: 15 }}>{l('Tahmini net kazanç', 'Estimated net earnings')}</Text>
+        <Text style={{ color: '#BBDDD0', fontSize: 15 }}>
+          {l('Tahmini net kazanç', 'Estimated net earnings')}
+        </Text>
         <Text style={{ color: '#FFFFFF', fontSize: 32, fontWeight: '800' }}>
           {earnings.status === 'estimated' ? money(earnings.total.netMinorUnits) : '—'}
         </Text>
@@ -169,8 +209,16 @@ function Summary({ view, compact = false, showLeave = false }: {
           <>
             <View style={{ height: 1, backgroundColor: '#42665B' }} />
             {line(l('Maaş', 'Pay'), money(earnings.base.netMinorUnits))}
-            {line(l('Mesai', 'Overtime'), '+' + money(earnings.extra.netMinorUnits + earnings.holiday.netMinorUnits), '#86E4AE')}
-            {line(l('Ücretsiz izin', 'Unpaid leave'), '−' + money(earnings.unpaidDeduction.netMinorUnits), '#FFB3B3')}
+            {line(
+              l('Mesai', 'Overtime'),
+              '+' + money(earnings.extra.netMinorUnits + earnings.holiday.netMinorUnits),
+              '#86E4AE',
+            )}
+            {line(
+              l('Ücretsiz izin', 'Unpaid leave'),
+              '−' + money(earnings.unpaidDeduction.netMinorUnits),
+              '#FFB3B3',
+            )}
           </>
         ) : null}
         <Text style={{ color: '#DCECE6', fontSize: 13 }}>
@@ -181,13 +229,39 @@ function Summary({ view, compact = false, showLeave = false }: {
       </View>
       {!compact || showLeave ? (
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <View style={{ flex: 1, padding: 14, borderRadius: 16, backgroundColor: c.card, borderWidth: 1, borderColor: c.border, gap: 5 }}>
+          <View
+            style={{
+              flex: 1,
+              padding: 14,
+              borderRadius: 16,
+              backgroundColor: c.card,
+              borderWidth: 1,
+              borderColor: c.border,
+              gap: 5,
+            }}
+          >
             <Muted>{l('Kalan yıllık izin', 'Remaining annual leave')}</Muted>
-            <Text style={{ color: c.text, fontSize: 23, fontWeight: '800' }}>{days === null ? '—' : days + l(' gün', ' days')}</Text>
+            <Text style={{ color: c.text, fontSize: 23, fontWeight: '800' }}>
+              {days === null ? '—' : days + l(' gün', ' days')}
+            </Text>
           </View>
-          <View style={{ flex: 1, padding: 14, borderRadius: 16, backgroundColor: c.card, borderWidth: 1, borderColor: c.border, gap: 5 }}>
+          <View
+            style={{
+              flex: 1,
+              padding: 14,
+              borderRadius: 16,
+              backgroundColor: c.card,
+              borderWidth: 1,
+              borderColor: c.border,
+              gap: 5,
+            }}
+          >
             <Muted>{l('Toplam mesai', 'Total overtime')}</Muted>
-            <Text style={{ color: c.text, fontSize: 23, fontWeight: '800' }}>{Math.floor(minutes / 60) + l(' sa', ' h') + (minutes % 60 ? ' ' + minutes % 60 + l(' dk', ' min') : '')}</Text>
+            <Text style={{ color: c.text, fontSize: 23, fontWeight: '800' }}>
+              {Math.floor(minutes / 60) +
+                l(' sa', ' h') +
+                (minutes % 60 ? ' ' + (minutes % 60) + l(' dk', ' min') : '')}
+            </Text>
           </View>
         </View>
       ) : null}
@@ -195,42 +269,115 @@ function Summary({ view, compact = false, showLeave = false }: {
   );
 }
 
-function PaySettings({ view, date, busy, onSave, onCancel, onError }: {
-  view: Extract<SimpleEarningsView, { status: 'ready' }>; date: string; busy: boolean;
-  onSave: (changes: SimpleEarningsChange[]) => void; onCancel: () => void; onError: (error: unknown) => void;
+function PaySettings({
+  view,
+  date,
+  busy,
+  onSave,
+  onCancel,
+  onError,
+}: {
+  view: Extract<SimpleEarningsView, { status: 'ready' }>;
+  date: string;
+  busy: boolean;
+  onSave: (changes: SimpleEarningsChange[]) => void;
+  onCancel: () => void;
+  onError: (error: unknown) => void;
 }) {
   const { l, locale } = useCopy();
   const c = usePalette();
   const rates = view.stored.inputs.profile.rates;
   const last = rates[rates.length - 1];
-  const [net, setNet] = useState(last.unit === 'monthly' ? minorUnitsToInput(last.netMinorUnits) : '');
-  const [days, setDays] = useState(() => { const value = mvpLeaveDays(view.stored, date); return value === null ? '' : String(value); });
+  const [net, setNet] = useState(
+    last.unit === 'monthly' ? minorUnitsToInput(last.netMinorUnits) : '',
+  );
+  const [days, setDays] = useState(() => {
+    const value = mvpLeaveDays(view.stored, date);
+    return value === null ? '' : String(value);
+  });
   const [effectiveFrom, setEffectiveFrom] = useState(date);
   const [history, setHistory] = useState(false);
-  const changed = net.trim() !== '' && (last.unit !== 'monthly' || net !== minorUnitsToInput(last.netMinorUnits));
+  const changed =
+    net.trim() !== '' &&
+    (last.unit !== 'monthly' || net !== minorUnitsToInput(last.netMinorUnits));
   return (
     <Panel>
       <Heading>{l('Maaş ve izin ayarları', 'Pay and leave settings')}</Heading>
-      {last.unit !== 'monthly' ? <Muted>{l('Eski ücret kayıtların korunur. Yeni aylık maaş girebilirsin.', 'Your old rates are kept. You may enter a new monthly salary.')}</Muted> : null}
-      <Field label={l('Aylık net maaş (TL)', 'Monthly net pay (TRY)')} value={net} onChange={setNet} numeric />
-      {changed ? <NativeDateField label={l('Maaş başlangıç tarihi', 'Pay effective date')} value={effectiveFrom} onChange={setEffectiveFrom} minimum={last.effectiveFrom} maximum={date} /> : null}
-      <Field label={l('Kalan yıllık izin (gün)', 'Remaining annual leave (days)')} value={days} onChange={setDays} numeric />
-      <Muted>{l('İzin bakiyeni dilediğin zaman güncelleyebilirsin.', 'You can update your leave balance anytime.')}</Muted>
-      <Action label={l('Kaydet', 'Save')} disabled={busy} onPress={() => {
-        try { onSave(buildMvpPayChanges(view.stored, net, days, effectiveFrom, date)); } catch (error) { onError(error); }
-      }} />
+      {last.unit !== 'monthly' ? (
+        <Muted>
+          {l(
+            'Eski ücret kayıtların korunur. Yeni aylık maaş girebilirsin.',
+            'Your old rates are kept. You may enter a new monthly salary.',
+          )}
+        </Muted>
+      ) : null}
+      <Field
+        label={l('Aylık net maaş (TL)', 'Monthly net pay (TRY)')}
+        value={net}
+        onChange={setNet}
+        numeric
+      />
+      {changed ? (
+        <NativeDateField
+          label={l('Maaş başlangıç tarihi', 'Pay effective date')}
+          value={effectiveFrom}
+          onChange={setEffectiveFrom}
+          minimum={last.effectiveFrom}
+          maximum={date}
+        />
+      ) : null}
+      <Field
+        label={l('Kalan yıllık izin (gün)', 'Remaining annual leave (days)')}
+        value={days}
+        onChange={setDays}
+        numeric
+      />
+      <Muted>
+        {l(
+          'İzin bakiyeni dilediğin zaman güncelleyebilirsin.',
+          'You can update your leave balance anytime.',
+        )}
+      </Muted>
+      <Action
+        label={l('Kaydet', 'Save')}
+        disabled={busy}
+        onPress={() => {
+          try {
+            onSave(buildMvpPayChanges(view.stored, net, days, effectiveFrom, date));
+          } catch (error) {
+            onError(error);
+          }
+        }}
+      />
       <Action label={l('Vazgeç', 'Cancel')} disabled={busy} onPress={onCancel} />
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: history }} onPress={() => setHistory(!history)} style={{ paddingVertical: 12, borderTopWidth: 1, borderColor: c.border }}>
-        <Text style={{ color: c.text, fontWeight: '700', fontSize: 16 }}>{l('Maaş geçmişi', 'Pay history')} {history ? '⌃' : '›'}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: history }}
+        onPress={() => setHistory(!history)}
+        style={{ paddingVertical: 12, borderTopWidth: 1, borderColor: c.border }}
+      >
+        <Text style={{ color: c.text, fontWeight: '700', fontSize: 16 }}>
+          {l('Maaş geçmişi', 'Pay history')} {history ? '⌃' : '›'}
+        </Text>
       </Pressable>
-      {history ? [...rates].reverse().map(rate => (
-        <View key={rate.effectiveFrom} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-          <Muted>{rate.effectiveFrom}</Muted>
-          <Text style={{ color: c.text, fontWeight: '600', flexShrink: 1 }}>
-            {formatMoneyMinor(rate.netMinorUnits, 'TRY', locale)}{rate.unit === 'daily' ? l('/gün', '/day') : rate.unit === 'hourly' ? l('/saat', '/hour') : ''}
-          </Text>
-        </View>
-      )) : null}
+      {history
+        ? [...rates].reverse().map((rate) => (
+            <View
+              key={rate.effectiveFrom}
+              style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}
+            >
+              <Muted>{rate.effectiveFrom}</Muted>
+              <Text style={{ color: c.text, fontWeight: '600', flexShrink: 1 }}>
+                {formatMoneyMinor(rate.netMinorUnits, 'TRY', locale)}
+                {rate.unit === 'daily'
+                  ? l('/gün', '/day')
+                  : rate.unit === 'hourly'
+                    ? l('/saat', '/hour')
+                    : ''}
+              </Text>
+            </View>
+          ))
+        : null}
     </Panel>
   );
 }
@@ -301,8 +448,14 @@ function ReadyEarnings({
         'Earnings backup capacity reached. No new entry was saved. Export an encrypted backup and check for an app update.',
       ),
       INVALID_NET_RATE: l('Geçerli bir net maaş gir.', 'Enter a valid net salary.'),
-      INVALID_OPENING_LEAVE_BALANCE: l('Kalan izin gününü kontrol et.', 'Check the remaining leave days.'),
-      INVALID_RATE_DATE: l('Maaş başlangıç tarihini kontrol et.', 'Check the pay effective date.'),
+      INVALID_OPENING_LEAVE_BALANCE: l(
+        'Kalan izin gününü kontrol et.',
+        'Check the remaining leave days.',
+      ),
+      INVALID_RATE_DATE: l(
+        'Maaş başlangıç tarihini kontrol et.',
+        'Check the pay effective date.',
+      ),
       INVALID_ENTRY_DURATION: l(
         'Saat 0–24, dakika 0–59 olmalı. Toplam süre 1 dakika ile 24 saat arasında olmalı.',
         'Use 0–24 hours and 0–59 minutes; total must be 1 minute to 24 hours.',
@@ -335,10 +488,7 @@ function ReadyEarnings({
     Alert.alert(
       l('İşlem yapılamadı', 'Could not complete action'),
       messages[code] ??
-        l(
-          'Bilgileri kontrol et veya yeniden dene.',
-          'Check your details or retry.',
-        ),
+        l('Bilgileri kontrol et veya yeniden dene.', 'Check your details or retry.'),
     );
     if (code === 'STALE_SIMPLE_REVISION') refresh();
   };
@@ -360,13 +510,22 @@ function ReadyEarnings({
   };
   const saveSettings = (changes: SimpleEarningsChange[]) => {
     if (lock.current) return;
-    if (!changes.length) { setSettings(false); return; }
+    if (!changes.length) {
+      setSettings(false);
+      return;
+    }
     lock.current = true;
     setBusy(true);
     void saveSimpleEarningsChanges(stored.revision, changes)
-      .then(() => { setSettings(false); refresh(); })
+      .then(() => {
+        setSettings(false);
+        refresh();
+      })
       .catch(showError)
-      .finally(() => { lock.current = false; setBusy(false); });
+      .finally(() => {
+        lock.current = false;
+        setBusy(false);
+      });
   };
   const save = () => {
     if (!editor || lock.current) return;
@@ -408,7 +567,9 @@ function ReadyEarnings({
   const changeField = (field: 'date' | 'hours' | 'minutes', value: string) =>
     setEditor((old) => (old ? { ...old, draft: { ...old.draft, [field]: value } } : null));
   const draft = editor?.draft;
-  const datedPolicy = draft ? simplePolicyOn(stored.inputs.policyHistory ?? [], draft.date) : undefined;
+  const datedPolicy = draft
+    ? simplePolicyOn(stored.inputs.policyHistory ?? [], draft.date)
+    : undefined;
   const holidayPolicy = datedPolicy ? datedPolicy.holidayPolicy : stored.inputs.holidayPolicy;
   const dayRate = selectedDate ? simplePayRateOn(stored.inputs.profile, selectedDate) : null;
   const planMinutes = selectedDate ? view.plannedHours?.dailyMinutes[selectedDate] : undefined;
@@ -455,34 +616,80 @@ function ReadyEarnings({
   }
   const money = (minor: number) => formatMoneyMinor(minor, 'TRY', locale);
   if (settings) {
-    return <PaySettings view={view} date={date} busy={busy} onSave={saveSettings} onCancel={() => setSettings(false)} onError={showError} />;
+    return (
+      <PaySettings
+        view={view}
+        date={date}
+        busy={busy}
+        onSave={saveSettings}
+        onCancel={() => setSettings(false)}
+        onError={showError}
+      />
+    );
   }
   return (
     <>
-      {!editor && (!selectedDate ? (
-        <>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Pressable accessibilityRole="button" accessibilityLabel={l('Önceki dönem', 'Previous period')} disabled={!previous || busy} onPress={() => { if (previous) onPeriod(previous); }} style={{ padding: 12, opacity: previous ? 1 : 0.4 }}>
-              <Text style={{ color: c.text, fontSize: 25 }}>‹</Text>
-            </Pressable>
-            <View style={{ flex: 1, alignItems: 'center' }}>
-              <Heading>{period.startDay === 1 ? new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(period.startDate + 'T12:00:00Z')) : period.startDate + ' – ' + period.endDateInclusive}</Heading>
+      {!editor &&
+        (!selectedDate ? (
+          <>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={l('Önceki dönem', 'Previous period')}
+                disabled={!previous || busy}
+                onPress={() => {
+                  if (previous) onPeriod(previous);
+                }}
+                style={{ padding: 12, opacity: previous ? 1 : 0.4 }}
+              >
+                <Text style={{ color: c.text, fontSize: 25 }}>‹</Text>
+              </Pressable>
+              <View style={{ flex: 1, alignItems: 'center' }}>
+                <Heading>
+                  {period.startDay === 1
+                    ? new Intl.DateTimeFormat(locale, {
+                        month: 'long',
+                        year: 'numeric',
+                        timeZone: 'UTC',
+                      }).format(new Date(period.startDate + 'T12:00:00Z'))
+                    : period.startDate + ' – ' + period.endDateInclusive}
+                </Heading>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={l('Sonraki dönem', 'Next period')}
+                disabled={!next || busy}
+                onPress={() => {
+                  if (next) onPeriod(next === current ? undefined : next);
+                }}
+                style={{ padding: 12, opacity: next ? 1 : 0.4 }}
+              >
+                <Text style={{ color: c.text, fontSize: 25 }}>›</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={l('Maaş ve izin ayarları', 'Pay and leave settings')}
+                disabled={busy}
+                onPress={() => setSettings(true)}
+                style={{ padding: 12 }}
+              >
+                <Text style={{ color: c.text, fontSize: 23 }}>⚙</Text>
+              </Pressable>
             </View>
-            <Pressable accessibilityRole="button" accessibilityLabel={l('Sonraki dönem', 'Next period')} disabled={!next || busy} onPress={() => { if (next) onPeriod(next === current ? undefined : next); }} style={{ padding: 12, opacity: next ? 1 : 0.4 }}>
-              <Text style={{ color: c.text, fontSize: 25 }}>›</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={l('Maaş ve izin ayarları', 'Pay and leave settings')} disabled={busy} onPress={() => setSettings(true)} style={{ padding: 12 }}>
-              <Text style={{ color: c.text, fontSize: 23 }}>⚙</Text>
-            </Pressable>
-          </View>
-          <Summary view={view} />
-        </>
-      ) : (
-        <Summary view={view} compact showLeave />
-      ))}
-      {!editor ? <Action label={l('+ Mesai / izin ekle', '+ Add overtime / leave')} disabled={!canAdd || busy} onPress={() => add('overtime')} /> : null}
+            <Summary view={view} />
+          </>
+        ) : (
+          <Summary view={view} compact showLeave />
+        ))}
+      {!editor ? (
+        <Action
+          label={l('+ Mesai / izin ekle', '+ Add overtime / leave')}
+          disabled={!canAdd || busy}
+          onPress={() => add('overtime')}
+        />
+      ) : null}
       {editor && draft ? (
-      <Panel>
+        <Panel>
           <>
             <Heading>
               {editor.id
@@ -501,23 +708,58 @@ function ReadyEarnings({
               />
             )}
             <Muted>{l('Kayıt türü', 'Entry type')}</Muted>
-            {([
-              { type: 'overtime', kind: 'extra', label: l('Normal mesai (1,5×)', 'Overtime (1.5×)') },
-              { type: 'overtime', kind: 'holiday', label: overtimeName('holiday') + (holidayPolicy === 'double_additional' ? ' (2×)' : '') },
-              { type: 'leave', kind: 'annual', label: leaveName('annual') },
-              { type: 'leave', kind: 'unpaid', label: leaveName('unpaid') },
-              ...(editor.id && draft.type === 'leave' && draft.kind === 'paid_other' ? [{ type: 'leave', kind: 'paid_other', label: leaveName('paid_other') }] : []),
-            ] as const).filter(option => !editor.id || option.type === draft.type).map(option => (
-              <Option key={option.kind} label={option.label} selected={draft.kind === option.kind}
-                onPress={() => {
-                  const common = { date: draft.date, hours: draft.hours, minutes: draft.minutes };
-                  const nextDraft: SimpleEntryDraft = option.type === 'overtime'
-                    ? { ...common, type: 'overtime', kind: option.kind as 'extra' | 'holiday' }
-                    : { ...common, type: 'leave', kind: option.kind as 'annual' | 'unpaid' | 'paid_other' };
-                  setEditor({ ...editor, draft: nextDraft });
-                }} />
-            ))}
-            {draft.type === 'leave' && draft.kind === 'annual' ? <Muted>{l('1 gün yıllık izin', '1 day annual leave')}</Muted> : null}
+            {(
+              [
+                {
+                  type: 'overtime',
+                  kind: 'extra',
+                  label: l('Normal mesai (1,5×)', 'Overtime (1.5×)'),
+                },
+                {
+                  type: 'overtime',
+                  kind: 'holiday',
+                  label:
+                    overtimeName('holiday') +
+                    (holidayPolicy === 'double_additional' ? ' (2×)' : ''),
+                },
+                { type: 'leave', kind: 'annual', label: leaveName('annual') },
+                { type: 'leave', kind: 'unpaid', label: leaveName('unpaid') },
+                ...(editor.id && draft.type === 'leave' && draft.kind === 'paid_other'
+                  ? [{ type: 'leave', kind: 'paid_other', label: leaveName('paid_other') }]
+                  : []),
+              ] as const
+            )
+              .filter((option) => !editor.id || option.type === draft.type)
+              .map((option) => (
+                <Option
+                  key={option.kind}
+                  label={option.label}
+                  selected={draft.kind === option.kind}
+                  onPress={() => {
+                    const common = {
+                      date: draft.date,
+                      hours: draft.hours,
+                      minutes: draft.minutes,
+                    };
+                    const nextDraft: SimpleEntryDraft =
+                      option.type === 'overtime'
+                        ? {
+                            ...common,
+                            type: 'overtime',
+                            kind: option.kind as 'extra' | 'holiday',
+                          }
+                        : {
+                            ...common,
+                            type: 'leave',
+                            kind: option.kind as 'annual' | 'unpaid' | 'paid_other',
+                          };
+                    setEditor({ ...editor, draft: nextDraft });
+                  }}
+                />
+              ))}
+            {draft.type === 'leave' && draft.kind === 'annual' ? (
+              <Muted>{l('1 gün yıllık izin', '1 day annual leave')}</Muted>
+            ) : null}
             {draft.type === 'overtime' || draft.kind === 'unpaid' ? (
               <>
                 {draft.kind === 'unpaid' ? (
@@ -577,60 +819,113 @@ function ReadyEarnings({
               onPress={() => setEditor(null)}
             />
           </>
-      </Panel>
+        </Panel>
       ) : null}
-      {!editor ? <Panel>
-        <Heading>
-          {selectedDate
-            ? l('Günün kayıtları', 'Day entries')
-            : l('Bu dönemin kayıtları', 'Period entries')}
-        </Heading>
-        {rows.length === 0 ? (
-          <Muted>
-            {l('Henüz mesai veya izin kaydı yok.', 'No overtime or leave entries yet.')}
-          </Muted>
-        ) : null}
-        {rows.map((row) => {
-          let delta: number | null = null;
-          try {
-          const without = estimateSimpleEarningsPeriod({
-            ...stored.inputs,
-            overtime: row.type === 'overtime' ? stored.inputs.overtime.filter(entry => entry.id !== row.entry.id) : stored.inputs.overtime,
-            leave: row.type === 'leave' ? stored.inputs.leave.filter(entry => entry.id !== row.entry.id) : stored.inputs.leave,
-          }, period.periodKey, period.startDay, view.plannedHours);
-          const total = view.report.earnings;
-          delta = total.status === 'estimated' && without.status === 'estimated' ? total.total.netMinorUnits - without.total.netMinorUnits : null;
-          } catch {
-            // A row without a valid comparable estimate has no amount.
-          }
-          const value = row.type === 'leave' && row.entry.kind === 'annual' ? l('−1 gün', '−1 day') :
-            delta === null ? '—' : (delta < 0 ? '−' : '+') + money(Math.abs(delta));
-          return (
-            <View key={row.type + ':' + row.entry.id} style={{ gap: 6, paddingVertical: 8, borderBottomWidth: 1, borderColor: c.border }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <View style={{ backgroundColor: c.cardAlt, padding: 8, borderRadius: 8 }}>
-                  <Text style={{ color: c.text, fontSize: 12 }}>{new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(row.entry.date + 'T12:00:00Z'))}</Text>
+      {!editor ? (
+        <Panel>
+          <Heading>
+            {selectedDate
+              ? l('Günün kayıtları', 'Day entries')
+              : l('Bu dönemin kayıtları', 'Period entries')}
+          </Heading>
+          {rows.length === 0 ? (
+            <Muted>
+              {l('Henüz mesai veya izin kaydı yok.', 'No overtime or leave entries yet.')}
+            </Muted>
+          ) : null}
+          {rows.map((row) => {
+            let delta: number | null = null;
+            try {
+              const without = estimateSimpleEarningsPeriod(
+                {
+                  ...stored.inputs,
+                  overtime:
+                    row.type === 'overtime'
+                      ? stored.inputs.overtime.filter((entry) => entry.id !== row.entry.id)
+                      : stored.inputs.overtime,
+                  leave:
+                    row.type === 'leave'
+                      ? stored.inputs.leave.filter((entry) => entry.id !== row.entry.id)
+                      : stored.inputs.leave,
+                },
+                period.periodKey,
+                period.startDay,
+                view.plannedHours,
+              );
+              const total = view.report.earnings;
+              delta =
+                total.status === 'estimated' && without.status === 'estimated'
+                  ? total.total.netMinorUnits - without.total.netMinorUnits
+                  : null;
+            } catch {
+              // A row without a valid comparable estimate has no amount.
+            }
+            const value =
+              row.type === 'leave' && row.entry.kind === 'annual'
+                ? l('−1 gün', '−1 day')
+                : delta === null
+                  ? '—'
+                  : (delta < 0 ? '−' : '+') + money(Math.abs(delta));
+            return (
+              <View
+                key={row.type + ':' + row.entry.id}
+                style={{
+                  gap: 6,
+                  paddingVertical: 8,
+                  borderBottomWidth: 1,
+                  borderColor: c.border,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={{ backgroundColor: c.cardAlt, padding: 8, borderRadius: 8 }}>
+                    <Text style={{ color: c.text, fontSize: 12 }}>
+                      {new Intl.DateTimeFormat(locale, {
+                        day: 'numeric',
+                        month: 'short',
+                        timeZone: 'UTC',
+                      }).format(new Date(row.entry.date + 'T12:00:00Z'))}
+                    </Text>
+                  </View>
+                  <Text style={{ color: c.text, fontSize: 15, flex: 1 }}>{rowLabel(row)}</Text>
+                  <Text
+                    style={{
+                      color: delta !== null && delta < 0 ? c.danger : c.text,
+                      fontWeight: '700',
+                    }}
+                  >
+                    {value}
+                  </Text>
                 </View>
-                <Text style={{ color: c.text, fontSize: 15, flex: 1 }}>{rowLabel(row)}</Text>
-                <Text style={{ color: delta !== null && delta < 0 ? c.danger : c.text, fontWeight: '700' }}>{value}</Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 16 }}>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={busy || row.entry.date > date}
+                    onPress={() =>
+                      setEditor({ draft: simpleEntryDraft(row), id: row.entry.id })
+                    }
+                    style={{ padding: 10 }}
+                  >
+                    <Text style={{ color: c.accent }}>{l('Düzenle', 'Edit')}</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={busy}
+                    onPress={() => remove(row)}
+                    style={{ padding: 10 }}
+                  >
+                    <Text style={{ color: c.danger }}>{l('Sil', 'Delete')}</Text>
+                  </Pressable>
+                </View>
               </View>
-              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 16 }}>
-                <Pressable accessibilityRole="button" disabled={busy || row.entry.date > date} onPress={() => setEditor({ draft: simpleEntryDraft(row), id: row.entry.id })} style={{ padding: 10 }}><Text style={{ color: c.accent }}>{l('Düzenle', 'Edit')}</Text></Pressable>
-                <Pressable accessibilityRole="button" disabled={busy} onPress={() => remove(row)} style={{ padding: 10 }}><Text style={{ color: c.danger }}>{l('Sil', 'Delete')}</Text></Pressable>
-              </View>
-            </View>
-          );
-        })}
-      </Panel> : null}
+            );
+          })}
+        </Panel>
+      ) : null}
     </>
   );
 }
 
-export function SimpleEarningsContent({
-  date,
-}: {
-  date: string;
-}) {
+export function SimpleEarningsContent({ date }: { date: string }) {
   const { l } = useCopy();
   const [periodKey, setPeriodKey] = useState<string | undefined>();
   const { state, refresh } = useSimpleEarningsView(date, periodKey);

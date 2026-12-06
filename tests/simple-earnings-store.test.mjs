@@ -1427,10 +1427,19 @@ test('atomic MVP settings batch replays existing events and rolls back a failing
   const db = fixture(t);
   const initial = await appendSimpleEarningsChange(store(db), 0, setup);
   const before = rows(db);
-  const raise = { kind: 'raise', rate: { ...rate, effectiveFrom: '2026-08-01', netMinorUnits: 4900000 } };
-  await assert.rejects(() => appendSimpleEarningsChanges(store(db), 1, [raise, setup]), /SIMPLE_SETUP_EXISTS/);
+  const raise = {
+    kind: 'raise',
+    rate: { ...rate, effectiveFrom: '2026-08-01', netMinorUnits: 4900000 },
+  };
+  await assert.rejects(
+    () => appendSimpleEarningsChanges(store(db), 1, [raise, setup]),
+    /SIMPLE_SETUP_EXISTS/,
+  );
   assert.deepEqual(rows(db), before);
-  const saved = await appendSimpleEarningsChanges(store(db), initial.revision, [raise, putOvertime()]);
+  const saved = await appendSimpleEarningsChanges(store(db), initial.revision, [
+    raise,
+    putOvertime(),
+  ]);
   assert.equal(saved.revision, 3);
   assert.deepEqual(await readSimpleEarnings(store(db)), saved);
   assert.equal(saved.inputs.profile.rates[0].netMinorUnits, 4500000);
