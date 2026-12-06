@@ -8,7 +8,7 @@ import {
   saveSimpleEarningsChanges,
 } from '../data/simple-earnings-repository';
 import type { SimpleEarningsView } from '../domain/simple-earnings-view';
-import { formatMoneyMinor, minorUnitsToInput } from '../domain/money-text';
+import { formatMvpPayMinor, minorUnitsToInput } from '../domain/money-text';
 import { buildMvpPaySetup, buildMvpPayChanges, mvpLeaveDays } from '../domain/simple-mvp-pay';
 import { estimateSimpleEarningsPeriod } from '../domain/simple-earnings';
 import { simplePolicyOn } from '../domain/simple-pay-policy';
@@ -75,6 +75,38 @@ function Field({
         }}
       />
     </View>
+  );
+}
+
+function CancelAction({
+  label,
+  onPress,
+  disabled,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled: boolean;
+}) {
+  const c = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={disabled}
+      onPress={onPress}
+      style={{
+        minHeight: 48,
+        padding: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 14,
+        borderWidth: 1,
+        borderColor: c.border,
+        opacity: disabled ? 0.45 : 1,
+      }}
+    >
+      <Text style={{ color: c.text, fontSize: 16, fontWeight: '600' }}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -189,7 +221,7 @@ function Summary({
     (sum, row) => sum + (row.type === 'overtime' ? row.entry.minutes : 0),
     0,
   );
-  const money = (amount: number) => formatMoneyMinor(amount, 'TRY', locale);
+  const money = (amount: number) => formatMvpPayMinor(amount, locale);
   const line = (label: string, value: string, color = '#FFFFFF') => (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
       <Text style={{ color: '#DCECE6', flex: 1, fontSize: 15 }}>{label}</Text>
@@ -349,7 +381,7 @@ function PaySettings({
           }
         }}
       />
-      <Action label={l('Vazgeç', 'Cancel')} disabled={busy} onPress={onCancel} />
+      <CancelAction label={l('Vazgeç', 'Cancel')} disabled={busy} onPress={onCancel} />
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: history }}
@@ -368,7 +400,7 @@ function PaySettings({
             >
               <Muted>{rate.effectiveFrom}</Muted>
               <Text style={{ color: c.text, fontWeight: '600', flexShrink: 1 }}>
-                {formatMoneyMinor(rate.netMinorUnits, 'TRY', locale)}
+                {formatMvpPayMinor(rate.netMinorUnits, locale)}
                 {rate.unit === 'daily'
                   ? l('/gün', '/day')
                   : rate.unit === 'hourly'
@@ -614,7 +646,7 @@ function ReadyEarnings({
       // An invalid draft has no leave balance preview.
     }
   }
-  const money = (minor: number) => formatMoneyMinor(minor, 'TRY', locale);
+  const money = (minor: number) => formatMvpPayMinor(minor, locale);
   if (settings) {
     return (
       <PaySettings
@@ -671,9 +703,20 @@ function ReadyEarnings({
                 accessibilityLabel={l('Maaş ve izin ayarları', 'Pay and leave settings')}
                 disabled={busy}
                 onPress={() => setSettings(true)}
-                style={{ padding: 12 }}
+                style={{
+                  minHeight: 44,
+                  paddingHorizontal: 10,
+                  paddingVertical: 8,
+                  justifyContent: 'center',
+                  borderWidth: 1,
+                  borderColor: c.border,
+                  borderRadius: 10,
+                  opacity: busy ? 0.45 : 1,
+                }}
               >
-                <Text style={{ color: c.text, fontSize: 23 }}>⚙</Text>
+                <Text style={{ color: c.accent, fontSize: 14, fontWeight: '700' }}>
+                  {l('Maaş', 'Pay')}
+                </Text>
               </Pressable>
             </View>
             <Summary view={view} />
@@ -772,18 +815,24 @@ function ReadyEarnings({
                     onPress={() => setEditor({ ...editor, draft: { ...draft, ...fullDay } })}
                   />
                 ) : null}
-                <Field
-                  label={l('Saat', 'Hours')}
-                  numeric
-                  value={draft.hours}
-                  onChange={(value) => changeField('hours', value)}
-                />
-                <Field
-                  label={l('Dakika', 'Minutes')}
-                  numeric
-                  value={draft.minutes}
-                  onChange={(value) => changeField('minutes', value)}
-                />
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                  <View style={{ flex: 1, minWidth: 100 }}>
+                    <Field
+                      label={l('Saat', 'Hours')}
+                      numeric
+                      value={draft.hours}
+                      onChange={(value) => changeField('hours', value)}
+                    />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 100 }}>
+                    <Field
+                      label={l('Dakika', 'Minutes')}
+                      numeric
+                      value={draft.minutes}
+                      onChange={(value) => changeField('minutes', value)}
+                    />
+                  </View>
+                </View>
               </>
             ) : null}
             {impact ? (
@@ -813,7 +862,7 @@ function ReadyEarnings({
               </View>
             ) : null}
             <Action label={l('Kaydet', 'Save')} disabled={busy} onPress={save} />
-            <Action
+            <CancelAction
               label={l('Vazgeç', 'Cancel')}
               disabled={busy}
               onPress={() => setEditor(null)}

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
+import { formatMoneyMinor, formatMvpPayMinor } from '../src/domain/money-text.ts';
 
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 
@@ -83,4 +84,36 @@ test('active dashboard never calls legacy severance calculator', () => {
   const source = read('src/domain/simple-earnings-view.ts');
   assert.ok(source.includes('report: estimateSimplePayDashboard('));
   assert.ok(!source.includes('report: estimateSimpleDashboard('));
+});
+
+test('MVP Turkish pay uses TL for display only; legacy and English currency labels are unchanged', () => {
+  assert.equal(formatMvpPayMinor(4880000, 'tr'), '48.800,00 TL');
+  assert.equal(formatMvpPayMinor(-20000, 'tr'), '-200,00 TL');
+  assert.equal(formatMvpPayMinor(4880000, 'en'), '48,800.00 TRY');
+  assert.equal(formatMoneyMinor(4880000, 'TRY', 'tr'), '48.800,00 TRY');
+  const source = read('src/components/simple-earnings-panel.tsx');
+  assert.equal((source.match(/formatMvpPayMinor\(/g) ?? []).length, 3);
+  assert.ok(!source.includes('formatMoneyMinor('));
+});
+
+test('approved polish separates pay settings and secondary cancel from primary actions', () => {
+  const source = read('src/components/simple-earnings-panel.tsx');
+  assert.ok(source.includes("{l('Maaş', 'Pay')}"));
+  assert.ok(source.includes("onPress={() => setSettings(true)}"));
+  assert.ok(!source.includes('>⚙</Text>'));
+  assert.equal((source.match(/<CancelAction\b/g) ?? []).length, 2);
+  const cancel = source.slice(source.indexOf('function CancelAction('), source.indexOf('function Option('));
+  assert.ok(cancel.includes('borderColor: c.border'));
+  assert.ok(!cancel.includes('backgroundColor: c.accent'));
+});
+
+test('duration inputs share a wrapping row without changing the existing draft fields', () => {
+  const source = read('src/components/simple-earnings-panel.tsx');
+  const row = source.indexOf("flexDirection: 'row', flexWrap: 'wrap', gap: 10");
+  assert.ok(row >= 0);
+  const fields = source.slice(row, source.indexOf('{impact ? (', row));
+  for (const field of ['hours', 'minutes']) {
+    assert.ok(fields.includes('value={draft.' + field + '}'));
+    assert.ok(fields.includes("changeField('" + field + "', value)"));
+  }
 });

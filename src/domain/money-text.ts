@@ -28,6 +28,11 @@ export function formatMoneyMinor(
   return sign + whole + (locale === 'tr' ? ',' : '.') + fractional + ' ' + currency;
 }
 
+/** Only the active MVP pay UI localizes the currency label; storage/export remain TRY. */
+export function formatMvpPayMinor(cents: number, locale: 'tr' | 'en'): string {
+  return formatMoneyMinor(cents, locale === 'tr' ? 'TL' : 'TRY', locale);
+}
+
 /** Exact cents -> editable HH-like decimal money text, no floating-point step. */
 export function minorUnitsToInput(cents: number): string {
   if (!Number.isSafeInteger(cents)) throw new Error('INVALID_MONEY_AMOUNT');
