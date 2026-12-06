@@ -828,23 +828,38 @@ test('encrypted v8 backup restores minimal pay-only profile with unknown persona
 });
 
 test('encrypted v8 restore replays manual annual leave credit and backdated entries without a new table', async (t) => {
-  const source = freshDatabase(), target = freshDatabase();
-  t.after(() => { source.close(); target.close(); });
+  const source = freshDatabase(),
+    target = freshDatabase();
+  t.after(() => {
+    source.close();
+    target.close();
+  });
   const today = '2026-12-06';
   const setup = buildMvpPaySetup('45000', '12', today, 1);
   await appendSimpleEarningsChange(simpleStore(source), 0, { kind: 'setup', setup });
   await appendSimpleEarningsChange(simpleStore(source), 1, {
-    kind: 'put_leave', entry: { id: 'past', date: '2026-12-04', kind: 'annual', unpaidMinutes: null },
+    kind: 'put_leave',
+    entry: { id: 'past', date: '2026-12-04', kind: 'annual', unpaidMinutes: null },
   });
   const original = await readSimpleEarnings(simpleStore(source));
   assert.equal(mvpLeaveDays(original, today), 11);
   const key = randomBytes(32);
-  const envelope = encryptSimple(await buildAuthenticatedPayload(snapshot(source), simpleSha), key);
-  const decoded = await readAuthenticatedPayload(decryptSimple(envelope, key), realColumns(target), simpleSha);
+  const envelope = encryptSimple(
+    await buildAuthenticatedPayload(snapshot(source), simpleSha),
+    key,
+  );
+  const decoded = await readAuthenticatedPayload(
+    decryptSimple(envelope, key),
+    realColumns(target),
+    simpleSha,
+  );
   await restoreToCleanInstall(nodeStore(target), decoded.snapshot);
   const restored = await readSimpleEarnings(simpleStore(target));
   assert.deepEqual(restored, original);
   assert.equal(mvpLeaveDays(restored, today), 11);
-  const removed = await appendSimpleEarningsChange(simpleStore(target), restored.revision, { kind: 'remove_leave', id: 'past' });
+  const removed = await appendSimpleEarningsChange(simpleStore(target), restored.revision, {
+    kind: 'remove_leave',
+    id: 'past',
+  });
   assert.equal(mvpLeaveDays(removed, today), 12);
 });

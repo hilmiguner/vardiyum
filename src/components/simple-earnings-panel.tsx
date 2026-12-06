@@ -854,7 +854,6 @@ function ReadyEarnings({
                 <Text style={{ color: c.text, fontSize: 20, fontWeight: '700' }}>
                   {leaveImpact.days + l(' gün', ' days')}
                 </Text>
-
               </View>
             ) : null}
             <Action label={l('Kaydet', 'Save')} disabled={busy} onPress={save} />
