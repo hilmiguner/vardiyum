@@ -1,6 +1,6 @@
 import { parseMoneyMinor } from './money-text.ts';
 import { customPayPeriodBounds, payPeriodForDate } from './pay-period.ts';
-import { estimateSimpleDashboard, type SimpleDashboardReport } from './simple-earnings.ts';
+import { estimateSimplePayDashboard, type SimpleDashboardReport } from './simple-earnings.ts';
 import type { SimpleSetup, SimpleStoredEarnings } from './simple-earnings-store.ts';
 import {
   validateSimplePayProfile,
@@ -129,7 +129,7 @@ export type SimpleEarningsView =
       status: 'ready';
       stored: SimpleStoredEarnings;
       period: ReturnType<typeof customPayPeriodBounds>;
-      report: SimpleDashboardReport;
+      report: Omit<SimpleDashboardReport, 'severance'>;
       plannedHours?: SimplePlannedHours | null;
       planObservedOn?: string;
     };
@@ -192,12 +192,11 @@ export async function loadSimpleEarningsViewFromSources(
     ...(!liveAllowed && recorded && plannedHours
       ? { planObservedOn: recorded.observedOn }
       : {}),
-    report: estimateSimpleDashboard(
+    report: estimateSimplePayDashboard(
       stored.inputs,
       date,
       startDay,
       stored.qualifyingLeaveServiceConfirmed,
-      stored.severance,
       key,
       plannedHours,
     ),

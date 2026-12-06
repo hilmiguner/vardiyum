@@ -51,61 +51,21 @@ test('Calendar refreshes civil day at midnight and foreground without moving sel
   );
 });
 
-test('earnings groups three corrections under a single update entry without merging write modes', () => {
+test('approved MVP earnings exposes only pay, remaining leave and entry controls', () => {
   const source = read('src/components/simple-earnings-panel.tsx');
-  const main = source.slice(
-    source.indexOf("<Heading>{l('Ücret bilgileri', 'Pay details')}</Heading>"),
-    source.indexOf('{canConfirmBase ? ('),
-  );
-  assert.ok(main.includes("setSettings('update')"));
-  assert.ok(main.includes("setSettings('rate')"));
-  for (const mode of ['policy', 'correct_rate', 'employment']) {
-    assert.ok(!main.includes("setSettings('" + mode + "')"));
-    const hub = source.slice(
-      source.indexOf("if (settings === 'update')"),
-      source.indexOf("if (settings === 'employment')"),
-    );
-    assert.ok(hub.includes("setSettings('" + mode + "')"));
+  for (const label of ['Aylık net maaş (TL)', 'Kalan yıllık izin', 'Maaş geçmişi',
+    'Mesai / izin ekle', 'Normal mesai (1,5×)', 'Tatil mesaisi', 'Ücretsiz izin']) {
+    assert.ok(source.includes(label), label);
   }
-  assert.ok(source.includes('buildRateCorrection(stored, original, rate, reason, date)'));
-  assert.ok(source.includes('buildPolicyChange(stored, policy, date)'));
-  assert.ok(source.includes('buildEmploymentCorrection(view.stored, draft, date)'));
-});
-
-test('unpaid leave copy and optional historical rules preserve the original policy value', () => {
-  const source = read('src/components/simple-earnings-panel.tsx');
-  assert.ok(source.includes('İzin alınan süre kadar'));
-  assert.ok(!source.includes('Teyitli ücret dakikasına göre'));
-  assert.ok(source.includes("deductionPolicy: 'confirmed_paid_minutes'"));
-  assert.ok(source.includes("set('deductionPolicy', 'confirmed_paid_minutes')"));
-  assert.ok(source.includes('const [showInitialRules, setShowInitialRules] = useState(false)'));
-  assert.ok(source.includes('{showInitialRules ? ('));
-});
-
-test('blocked severance explains unpaid leave review without bypassing service checks', () => {
-  const source = read('src/components/simple-earnings-panel.tsx');
-  assert.ok(source.includes("severance.reason === 'service_history'"));
-  assert.ok(source.includes('Ücretsiz izin kaydın var.'));
-  assert.ok(source.includes('İş ve ödeme bilgilerini güncelle → İş, izin ve kıdem bilgileri.'));
-  assert.ok(source.includes('Ücretsiz izinler dahil bugüne kadar kesintisiz hak kazandıran'));
-  assert.ok(read('src/domain/simple-earnings.ts').includes('&& !unpaidServiceReview'));
-});
-
-test('minimal earnings setup keeps optional personal and gross inputs behind details', () => {
-  const source = read('src/components/simple-earnings-panel.tsx');
-  const setup = source.slice(
-    source.indexOf('function SetupForm('),
-    source.indexOf('function Summary('),
-  );
-  const optional = setup.indexOf('{details ? (');
-  assert.ok(optional > 0);
-  const net = setup.search(/\bfield\s*\(\s*'net'\s*,/);
-  assert.ok(net >= 0 && net < optional);
-  for (const key of ['gross', 'startedOn', 'birthDate', 'weeklyHours']) {
-    const field = new RegExp("\\bfield\\s*\\(\\s*'" + key + "'\\s*,", 'g');
-    const matches = [...setup.matchAll(field)];
-    assert.equal(matches.length, 1, key);
-    assert.ok(matches[0].index > optional, key);
+  for (const label of ['Kıdem', 'Brüt ücret', 'Doğum tarihi', 'İşe giriş', 'Dönem tahminini düzelt',
+    'Ödeme kuralları', 'Eski raporlar', 'Eski kazanç raporları']) {
+    assert.ok(!source.includes(label), label);
   }
-  assert.ok(source.includes('Dönem tahminini düzelt (isteğe bağlı)'));
+  assert.ok(!source.includes('onLegacy'));
+  assert.ok(!read('src/app/(tabs)/earnings.tsx').includes('LegacyEarningsScreen'));
+});
+test('active dashboard never calls legacy severance calculator', () => {
+  const source = read('src/domain/simple-earnings-view.ts');
+  assert.ok(source.includes('report: estimateSimplePayDashboard('));
+  assert.ok(!source.includes('report: estimateSimpleDashboard('));
 });

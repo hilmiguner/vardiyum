@@ -43,6 +43,7 @@ import {
 } from '../src/domain/simple-entry-view.ts';
 import {
   appendSimpleEarningsChange,
+  appendSimpleEarningsChanges,
   readSimpleEarnings,
   SIMPLE_EARNINGS_PREFIX,
   SIMPLE_JOURNAL_MAX_BACKUP_BYTES,
@@ -1420,4 +1421,19 @@ test('minimal profile can add a tracked leave balance later without inventing se
   });
   assert.equal(balance(historical), null);
   assert.deepEqual(await readSimpleEarnings(store(db)), historical);
+});
+
+test('atomic MVP settings batch replays existing events and rolls back a failing second change', async (t) => {
+  const db = fixture(t);
+  const initial = await appendSimpleEarningsChange(store(db), 0, setup);
+  const before = rows(db);
+  const raise = { kind: 'raise', rate: { ...rate, effectiveFrom: '2026-08-01', netMinorUnits: 4900000 } };
+  await assert.rejects(() => appendSimpleEarningsChanges(store(db), 1, [raise, setup]), /SIMPLE_SETUP_EXISTS/);
+  assert.deepEqual(rows(db), before);
+  const saved = await appendSimpleEarningsChanges(store(db), initial.revision, [raise, putOvertime()]);
+  assert.equal(saved.revision, 3);
+  assert.deepEqual(await readSimpleEarnings(store(db)), saved);
+  assert.equal(saved.inputs.profile.rates[0].netMinorUnits, 4500000);
+  assert.equal(saved.inputs.profile.rates[1].netMinorUnits, 4900000);
+  assert.equal(saved.inputs.overtime.length, 1);
 });

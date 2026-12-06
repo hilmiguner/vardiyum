@@ -132,17 +132,17 @@ test('read failure and changed period setting cannot publish stale money', async
   );
 });
 
-test('missing severance benefits never removes a valid monthly wage', async () => {
+test('active pay dashboard does not calculate severance or hide a valid monthly wage', async () => {
   const value = {
     ...stored,
     severance: { ...stored.severance, monthlyBenefitsMinorUnits: null },
   };
   const view = await loadSimpleEarningsViewFromSources('2026-07-25', source(1, value));
   assert.equal(view.report.earnings.status, 'estimated');
-  assert.equal(view.report.severance.reason, 'benefits');
+  assert.equal('severance' in view.report, false);
 });
 
-test('calendar date selects its own custom pay period, while leave and severance stay as-of today', async () => {
+test('calendar date selects its own custom pay period, while leave stays as-of today', async () => {
   const view = await loadSimpleEarningsViewFromSources(
     '2026-07-25',
     source(26),
@@ -420,7 +420,7 @@ test('daily pay counts workdays and deducts a full shorter shift as one wage', a
   assert.equal(report.holiday.netMinorUnits, 80000);
   assert.equal(report.unpaidDeduction.netMinorUnits, 150000);
   assert.equal(report.total.netMinorUnits, 2390000);
-  assert.equal(view.report.severance.status, 'blocked');
+  assert.equal('severance' in view.report, false);
   const restLeave = {
     type: 'leave',
     date: '2026-07-22',

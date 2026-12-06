@@ -444,3 +444,20 @@ export function appendSimpleEarningsChange(
     return verified;
   });
 }
+
+/** A multi-field settings save must commit all existing event types or none. */
+export function appendSimpleEarningsChanges(
+  store: SimpleEarningsStore,
+  expectedRevision: number,
+  changes: readonly SimpleEarningsChange[],
+): Promise<SimpleStoredEarnings> {
+  return store.withExclusiveTransaction(async (tx) => {
+    const nested: SimpleEarningsStore = { withExclusiveTransaction: (operation) => operation(tx) };
+    let saved = await readSimpleEarnings(nested);
+    if (!saved || saved.revision !== expectedRevision) throw new Error('STALE_SIMPLE_REVISION');
+    for (const change of changes) {
+      saved = await appendSimpleEarningsChange(nested, saved.revision, change);
+    }
+    return saved;
+  });
+}

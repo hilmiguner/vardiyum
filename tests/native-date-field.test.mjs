@@ -36,7 +36,6 @@ test('date entry points use the common native component', () => {
   for (const path of [
     'app/settings.tsx',
     'app/(tabs)/routines.tsx',
-    'app/(tabs)/earnings.tsx',
     'components/actual-work-editor.tsx',
     'components/simple-earnings-panel.tsx',
   ]) {

@@ -6,6 +6,7 @@ import { nextPeriodPlan } from '../domain/simple-planned-hours';
 import { loadSimpleEarningsViewFromSources } from '../domain/simple-earnings-view';
 import {
   appendSimpleEarningsChange,
+  appendSimpleEarningsChanges,
   readSimpleEarnings,
   type SimpleEarningsChange,
   type SimpleEarningsStore,
@@ -34,6 +35,11 @@ export async function loadSimpleEarnings() {
 
 export async function saveSimpleEarningsChange(revision: number, change: SimpleEarningsChange) {
   return appendSimpleEarningsChange(await store(), revision, change);
+}
+
+/** Save both visible settings atomically with existing journal event types. */
+export async function saveSimpleEarningsChanges(revision: number, changes: readonly SimpleEarningsChange[]) {
+  return appendSimpleEarningsChanges(await store(), revision, changes);
 }
 
 /**

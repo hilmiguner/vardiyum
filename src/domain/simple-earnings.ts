@@ -395,6 +395,34 @@ export function estimateSimpleEarningsPeriod(
   };
 }
 
+/** Active MVP dashboard: pay and leave only. No severance calculation. */
+export function estimateSimplePayDashboard(
+  input: SimpleEarningsInputs,
+  asOf: string,
+  startDay: number,
+  qualifyingLeaveServiceConfirmed: boolean,
+  selectedPeriodKey?: string,
+  plannedHours?: SimplePlannedHours | null,
+): Omit<SimpleDashboardReport, 'severance'> {
+  calendarOrdinal(asOf);
+  const profile = validateSimplePayProfile(input.profile);
+  if (asOf < profile.employment.startedOn) throw new Error('DASHBOARD_BEFORE_EMPLOYMENT');
+  const earnings = estimateSimpleEarningsPeriod(
+    input,
+    selectedPeriodKey ?? payPeriodForDate(asOf, startDay),
+    startDay,
+    plannedHours,
+  );
+  const annualLeave = estimateAnnualLeaveBalance(
+    profile.employment,
+    input.leave,
+    asOf,
+    qualifyingLeaveServiceConfirmed,
+    input.serviceReconciledThrough,
+  );
+  return { asOf, earnings, annualLeave };
+}
+
 /** Shared read-only source for the future Today and Earnings views. */
 export function estimateSimpleDashboard(
   input: SimpleEarningsInputs,
