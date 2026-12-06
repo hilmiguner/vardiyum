@@ -131,6 +131,18 @@ function afterOpeningBalance(employment: SimpleEmployment, date: string): boolea
   );
 }
 
+/** Replay-time credit: only annual entries already included in the snapshot are credited. */
+export function openingMvpLeaveCredit(
+  employment: SimpleEmployment,
+  entries: readonly SimpleLeaveEntry[],
+): number | null {
+  if (employment.openingBalanceKnown === false) return null;
+  const included = entries.filter(
+    (row) => row.kind === 'annual' && !afterOpeningBalance(employment, row.date),
+  ).length;
+  return employment.remainingAnnualLeaveDays + included;
+}
+
 /**
  * Recompute from a confirmed inclusive opening snapshot. No grant writes,
  * no double accrual on reopen. Only confirmed uninterrupted qualifying

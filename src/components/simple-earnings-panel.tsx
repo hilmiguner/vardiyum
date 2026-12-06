@@ -18,7 +18,7 @@ import {
   buildSimpleEntryChange,
   fullDayEntryDuration,
   previewSimpleEntryImpact,
-  previewAnnualLeaveImpact,
+  previewMvpAnnualLeaveImpact,
   simpleEntryDraft,
   simplePeriodEntries,
   type SimpleEntryDraft,
@@ -624,7 +624,7 @@ function ReadyEarnings({
       ? { hours: String(Math.floor(dailyMinutes / 60)), minutes: String(dailyMinutes % 60) }
       : null);
   let impact: ReturnType<typeof previewSimpleEntryImpact> = null;
-  let leaveImpact: ReturnType<typeof previewAnnualLeaveImpact> = null;
+  let leaveImpact: ReturnType<typeof previewMvpAnnualLeaveImpact> = null;
   if (draft) {
     try {
       impact = previewSimpleEntryImpact(
@@ -641,7 +641,7 @@ function ReadyEarnings({
   }
   if (draft?.type === 'leave') {
     try {
-      leaveImpact = previewAnnualLeaveImpact(stored, period, date, draft, editor?.id);
+      leaveImpact = previewMvpAnnualLeaveImpact(stored, period, date, draft, editor?.id);
     } catch {
       // An invalid draft has no leave balance preview.
     }
@@ -854,11 +854,7 @@ function ReadyEarnings({
                 <Text style={{ color: c.text, fontSize: 20, fontWeight: '700' }}>
                   {leaveImpact.days + l(' gün', ' days')}
                 </Text>
-                {leaveImpact.basis === 'recorded' ? (
-                  <Muted>
-                    {l('Yeni hak edişler dahil değil.', 'New accruals not included.')}
-                  </Muted>
-                ) : null}
+
               </View>
             ) : null}
             <Action label={l('Kaydet', 'Save')} disabled={busy} onPress={save} />

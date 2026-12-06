@@ -24,6 +24,7 @@ import {
   employmentCorrectionDraft,
 } from '../src/domain/simple-correction-view.ts';
 import { displayedAnnualLeaveBalance } from '../src/domain/simple-leave.ts';
+import { buildMvpPaySetup, buildMvpPayChanges, mvpLeaveDays } from '../src/domain/simple-mvp-pay.ts';
 import { confirmSimplePeriodBase } from '../src/domain/simple-period-base.ts';
 import { customPayPeriodBounds } from '../src/domain/pay-period.ts';
 import {
@@ -38,6 +39,7 @@ import {
   adjacentSimplePeriod,
   buildSimpleEntryChange,
   parseEntryDuration,
+  previewMvpAnnualLeaveImpact,
   simpleEntryDraft,
   simplePeriodEntries,
 } from '../src/domain/simple-entry-view.ts';
@@ -1445,4 +1447,92 @@ test('atomic MVP settings batch replays existing events and rolls back a failing
   assert.equal(saved.inputs.profile.rates[0].netMinorUnits, 4500000);
   assert.equal(saved.inputs.profile.rates[1].netMinorUnits, 4900000);
   assert.equal(saved.inputs.overtime.length, 1);
+});
+
+test('MVP legacy inclusive balance changes on same-day and backdated annual entries, edit and deletion', async (t) => {
+  const db = fixture(t);
+  const today = '2026-12-06';
+  const period = customPayPeriodBounds('2026-12', 1);
+  const oldSetup = {
+    ...setup,
+    setup: {
+      ...setup.setup,
+      profile: {
+        ...setup.setup.profile,
+        employment: {
+          ...setup.setup.profile.employment,
+          leaveBalanceAsOf: today,
+          remainingAnnualLeaveDays: 12,
+        },
+      },
+      qualifyingLeaveServiceConfirmed: false,
+    },
+  };
+  let current = await appendSimpleEarningsChange(store(db), 0, oldSetup);
+  const original = rows(db).find(row => row.key === journalKey(1)).value;
+  assert.equal(mvpLeaveDays(current, today), 12);
+  const draft = { type: 'leave', kind: 'annual', date: today, hours: '', minutes: '' };
+  assert.deepEqual(previewMvpAnnualLeaveImpact(current, period, today, draft), { days: 11, basis: 'recorded' });
+  const change = buildSimpleEntryChange(current, period, today, draft);
+  current = await appendSimpleEarningsChange(store(db), current.revision, change);
+  assert.equal(mvpLeaveDays(current, today), 11);
+  const backdated = { ...draft, date: '2026-12-04' };
+  assert.equal(previewMvpAnnualLeaveImpact(current, period, today, backdated, change.entry.id).days, 11);
+  current = await appendSimpleEarningsChange(store(db), current.revision, buildSimpleEntryChange(current, period, today, backdated, change.entry.id));
+  assert.equal(mvpLeaveDays(await readSimpleEarnings(store(db)), today), 11);
+  const second = buildSimpleEntryChange(current, period, today, draft);
+  current = await appendSimpleEarningsChange(store(db), current.revision, second);
+  assert.equal(mvpLeaveDays(current, today), 10);
+  current = await appendSimpleEarningsChange(store(db), current.revision, { kind: 'remove_leave', id: second.entry.id });
+  assert.equal(mvpLeaveDays(current, today), 11);
+  current = await appendSimpleEarningsChange(store(db), current.revision, { kind: 'remove_leave', id: change.entry.id });
+  assert.equal(mvpLeaveDays(current, today), 12);
+  assert.equal(rows(db).find(row => row.key === journalKey(1)).value, original);
+  assert.equal(mvpLeaveDays(await readSimpleEarnings(store(db)), today), 12);
+});
+
+test('manual balance correction includes existing same-day and earlier leave exactly once; later deletion credits a day', async (t) => {
+  const db = fixture(t);
+  const today = '2026-12-06';
+  const initial = buildMvpPaySetup('45000', '12', today, 1);
+  let current = await appendSimpleEarningsChange(store(db), 0, { kind: 'setup', setup: initial });
+  for (const [id, date] of [['past', '2026-12-04'], ['same', today]]) {
+    current = await appendSimpleEarningsChange(store(db), current.revision, {
+      kind: 'put_leave', entry: { id, date, kind: 'annual', unpaidMinutes: null },
+    });
+  }
+  assert.equal(mvpLeaveDays(current, today), 10);
+  current = await appendSimpleEarningsChanges(store(db), current.revision, buildMvpPayChanges(current, '45000', '20', today, today));
+  assert.equal(mvpLeaveDays(current, today), 20);
+  const corrected = current;
+  current = await appendSimpleEarningsChange(store(db), current.revision, { kind: 'remove_leave', id: 'past' });
+  assert.equal(mvpLeaveDays(current, today), 21);
+  current = await appendSimpleEarningsChange(store(db), current.revision, { kind: 'remove_leave', id: 'same' });
+  assert.equal(mvpLeaveDays(current, today), 22);
+  current = await appendSimpleEarningsChange(store(db), current.revision, { kind: 'put_leave', entry: { id: 'newpast', date: '2026-12-03', kind: 'annual', unpaidMinutes: null } });
+  assert.equal(mvpLeaveDays(current, today), 21);
+  assert.equal(mvpLeaveDays(await readSimpleEarnings(store(db)), today), 21);
+  assert.equal(corrected.inputs.leave.length, 2);
+});
+
+test('MVP unpaid and other paid leave do not reduce balance, unknown remains unknown, and deficit stays visible', async (t) => {
+  const db = fixture(t);
+  const today = '2026-12-06';
+  const initial = buildMvpPaySetup('45000', '0', today, 1);
+  let current = await appendSimpleEarningsChange(store(db), 0, { kind: 'setup', setup: initial });
+  const period = customPayPeriodBounds('2026-12', 1);
+  const unpaid = { type: 'leave', kind: 'unpaid', date: '2026-12-04', hours: '1', minutes: '0' };
+  assert.equal(previewMvpAnnualLeaveImpact(current, period, today, unpaid), null);
+  const change = buildSimpleEntryChange(current, period, today, unpaid);
+  current = await appendSimpleEarningsChange(store(db), current.revision, change);
+  assert.equal(mvpLeaveDays(current, today), 0);
+  const annual = { ...unpaid, kind: 'annual' };
+  assert.equal(previewMvpAnnualLeaveImpact(current, period, today, annual, change.entry.id).days, -1);
+  current = await appendSimpleEarningsChange(store(db), current.revision, buildSimpleEntryChange(current, period, today, annual, change.entry.id));
+  assert.equal(mvpLeaveDays(current, today), -1);
+  assert.deepEqual(buildMvpPayChanges(current, '45000', '-1', today, today), []);
+  current = await appendSimpleEarningsChange(store(db), current.revision, { kind: 'put_leave', entry: { ...change.entry, kind: 'paid_other', unpaidMinutes: null } });
+  assert.equal(mvpLeaveDays(current, today), 0);
+  const unknown = buildMvpPaySetup('45000', '', today, 1);
+  assert.equal(mvpLeaveDays({ ...current, mvpLeaveCredit: null, inputs: { ...current.inputs, profile: unknown.profile } }, today), null);
 });

@@ -1,5 +1,6 @@
 import {
   estimateAnnualLeaveBalance,
+  openingMvpLeaveCredit,
   validateSimpleLeaveEntry,
   type SimpleLeaveEntry,
 } from './simple-leave.ts';
@@ -72,6 +73,8 @@ export type SimpleEarningsChange =
 
 export interface SimpleStoredEarnings {
   revision: number;
+  /** Derived from existing journal events, not serialized. */
+  mvpLeaveCredit?: number | null;
   inputs: SimpleEarningsInputs;
   qualifyingLeaveServiceConfirmed: boolean;
   severance: Omit<SeveranceInput, 'asOf'>;
@@ -124,6 +127,7 @@ function validateSetup(setup: SimpleSetup): SimpleStoredEarnings {
     throw new Error('INVALID_SIMPLE_SEVERANCE_SETUP');
   return {
     revision: 1,
+    mvpLeaveCredit: openingMvpLeaveCredit(profile.employment, []),
     inputs: {
       profile,
       holidayPolicy: setup.holidayPolicy,
@@ -165,6 +169,7 @@ function apply(
   }
   if (!previous) throw new Error('SIMPLE_SETUP_REQUIRED');
   const inputs = { ...previous.inputs };
+  let mvpLeaveCredit = previous.mvpLeaveCredit;
   let qualifyingLeaveServiceConfirmed = previous.qualifyingLeaveServiceConfirmed;
   let severance = previous.severance;
   switch (change.kind) {
@@ -201,6 +206,7 @@ function apply(
         severance: change.severance,
       });
       inputs.profile = checked.inputs.profile;
+      mvpLeaveCredit = openingMvpLeaveCredit(inputs.profile.employment, inputs.leave);
       inputs.holidayPolicy = checked.inputs.holidayPolicy;
       inputs.deductionPolicy = checked.inputs.deductionPolicy;
       if (inputs.policyHistory)
@@ -344,6 +350,7 @@ function apply(
   return {
     ...previous,
     revision: previous.revision + 1,
+    mvpLeaveCredit,
     inputs,
     qualifyingLeaveServiceConfirmed,
     severance,

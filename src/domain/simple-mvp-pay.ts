@@ -6,7 +6,7 @@ import {
   validateSimplePayProfile,
   validateSimplePayRate,
 } from './simple-pay-profile.ts';
-import { displayedAnnualLeaveBalance } from './simple-leave.ts';
+import { openingMvpLeaveCredit, type SimpleLeaveEntry } from './simple-leave.ts';
 import type { SimpleEarningsChange, SimpleStoredEarnings } from './simple-earnings-store.ts';
 
 /** New profiles use the same v8 journal with only the two visible inputs. */
@@ -42,25 +42,21 @@ export function buildMvpPaySetup(
   );
 }
 
-export function mvpLeaveDays(stored: SimpleStoredEarnings, today: string): number | null {
+/** Manual credit minus all active annual days through today. */
+export function mvpLeaveDays(
+  stored: SimpleStoredEarnings,
+  today: string,
+  entries: readonly SimpleLeaveEntry[] = stored.inputs.leave,
+): number | null {
+  calendarOrdinal(today);
   const employment = stored.inputs.profile.employment;
-  const display = displayedAnnualLeaveBalance(
-    employment,
-    stored.inputs.leave,
-    today,
-    stored.qualifyingLeaveServiceConfirmed,
-    stored.inputs.serviceReconciledThrough,
-  );
-  if (display) return display.days;
-  if (
-    employment.openingBalanceKnown !== false &&
-    today === employment.leaveBalanceAsOf &&
-    !employment.openingDayEntriesExcluded &&
-    !employment.openingBalanceReviewed &&
-    stored.inputs.serviceReconciledThrough === undefined
-  )
-    return employment.remainingAnnualLeaveDays;
-  return null;
+  if (today < employment.leaveBalanceAsOf) return null;
+  const credit =
+    stored.mvpLeaveCredit === undefined
+      ? openingMvpLeaveCredit(employment, stored.inputs.leave)
+      : stored.mvpLeaveCredit;
+  if (credit === null) return null;
+  return credit - entries.filter((row) => row.kind === 'annual' && row.date <= today).length;
 }
 
 /** Reuse existing append-only event types; do not rewrite past entries or invent gross pay. */
@@ -105,6 +101,10 @@ export function buildMvpPayChanges(
     }
   }
   const previousBalance = mvpLeaveDays(stored, today);
+  if (remainingDays.trim() === String(previousBalance) && previousBalance !== null) {
+    // An unchanged signed deficit is a no-op, too.
+    return changes;
+  }
   if (remainingDays.trim() !== '') {
     if (!/^(0|[1-9][0-9]{0,4})$/.test(remainingDays.trim()))
       throw new Error('INVALID_OPENING_LEAVE_BALANCE');

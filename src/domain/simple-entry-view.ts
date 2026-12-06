@@ -7,6 +7,7 @@ import {
   type ShiftTemplate,
 } from './shift-engine.ts';
 import { estimateSimpleEarningsPeriod } from './simple-earnings.ts';
+import { mvpLeaveDays } from './simple-mvp-pay.ts';
 import type { SimplePlannedHours } from './simple-planned-hours.ts';
 import type { SimpleStoredEarnings, SimpleEarningsChange } from './simple-earnings-store.ts';
 import {
@@ -248,4 +249,24 @@ export function previewAnnualLeaveImpact(
     stored.qualifyingLeaveServiceConfirmed,
     stored.inputs.serviceReconciledThrough,
   );
+}
+
+/** Preview and saved card use the same manual balance, including backdated entries. */
+export function previewMvpAnnualLeaveImpact(
+  stored: SimpleStoredEarnings,
+  period: CustomPayPeriod,
+  today: string,
+  draft: SimpleEntryDraft,
+  editingId?: string,
+): { days: number; basis: 'recorded' } | null {
+  if (draft.type !== 'leave') return null;
+  const change = buildSimpleEntryChange(stored, period, today, draft, editingId);
+  if (change.kind !== 'put_leave') return null;
+  const before = stored.inputs.leave.find((row) => row.id === editingId);
+  if (change.entry.kind !== 'annual' && before?.kind !== 'annual') return null;
+  const days = mvpLeaveDays(stored, today, [
+    ...stored.inputs.leave.filter((row) => row.id !== change.entry.id),
+    change.entry,
+  ]);
+  return days === null ? null : { days, basis: 'recorded' };
 }

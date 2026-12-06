@@ -120,3 +120,10 @@ test('duration inputs share a wrapping row without changing the existing draft f
     assert.ok(fields.includes("changeField('" + field + "', value)"));
   }
 });
+
+test('active earnings card and annual entry preview share manual tracked balance', () => {
+  const source = read('src/components/simple-earnings-panel.tsx');
+  assert.ok(source.includes('mvpLeaveDays(view.stored, view.report.asOf)'));
+  assert.ok(source.includes('previewMvpAnnualLeaveImpact(stored, period, date, draft, editor?.id)'));
+  assert.ok(!source.includes('previewAnnualLeaveImpact'));
+});
