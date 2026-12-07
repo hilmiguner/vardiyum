@@ -12,7 +12,9 @@ test('only opted-in pages use keyboard avoidance and the settings scroll ref', (
   assert.ok(page.includes('<KeyboardAvoidingView'));
   assert.ok(page.includes("behavior={Platform.OS === 'ios' ? 'padding' : 'height'}"));
   assert.ok(page.includes('ref={keyboardScrollRef}'));
-  assert.ok(page.includes("keyboardShouldPersistTaps={keyboardScrollRef ? 'handled' : undefined}"));
+  assert.ok(
+    page.includes("keyboardShouldPersistTaps={keyboardScrollRef ? 'handled' : undefined}"),
+  );
   assert.ok(settings.includes('useRef<ScrollView>(null)'));
   assert.equal((settings.match(/keyboardScrollRef=\{keyboardScrollRef\}/g) ?? []).length, 2);
 });
@@ -33,7 +35,9 @@ test('keyboard changes preserve secure key entry and explicit restore gate', () 
   assert.ok(panel.includes('value={enteredKey}'));
   assert.ok(panel.includes('secureTextEntry'));
   assert.ok(panel.includes('onChangeText={setEnteredKey}'));
-  assert.ok(panel.includes('await openEncryptedBackup(selectedEncrypted, enteredKey, localSchema)'));
+  assert.ok(
+    panel.includes('await openEncryptedBackup(selectedEncrypted, enteredKey, localSchema)'),
+  );
   assert.ok(panel.includes("restoreText.trim() !== 'RESTORE'"));
   assert.ok(panel.includes('onPress: () => void executeRestore()'));
   assert.ok(panel.includes('await commitCleanInstallRestore(authenticatedSnapshot)'));

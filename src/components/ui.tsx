@@ -1,5 +1,12 @@
 import type { PropsWithChildren, ReactNode, RefObject } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Link } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -34,9 +41,7 @@ export function Page({
         }}
       >
         <View style={{ flex: 1 }}>
-          <Text style={{ color: palette.text, fontSize: 30, fontWeight: '800' }}>
-            {title}
-          </Text>
+          <Text style={{ color: palette.text, fontSize: 30, fontWeight: '800' }}>{title}</Text>
           {subtitle ? (
             <Text style={{ color: palette.muted, marginTop: 6 }}>{subtitle}</Text>
           ) : null}
