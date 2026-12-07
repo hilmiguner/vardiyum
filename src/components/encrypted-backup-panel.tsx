@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Alert, Pressable, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { Alert, Keyboard, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Action, Heading, Muted, Panel } from './ui';
@@ -27,7 +27,11 @@ import type { BackupPreview, BackupSnapshot } from '../domain/backup-archive';
  * No auto-share or key logging. Restore only after authenticated preview,
  * explicit typed confirmation, pristine-target checks and atomic transaction.
  */
-export function EncryptedBackupPanel() {
+export function EncryptedBackupPanel({
+  keyboardScrollRef,
+}: {
+  keyboardScrollRef: RefObject<ScrollView | null>;
+}) {
   const { t } = useTranslation();
   const c = usePalette();
   const { reload, refreshReminders } = useAppState();
@@ -42,6 +46,31 @@ export function EncryptedBackupPanel() {
   );
   const [restoreText, setRestoreText] = useState('');
   const [busy, setBusy] = useState(false);
+  const keyInput = useRef<TextInput>(null);
+  const restoreInput = useRef<TextInput>(null);
+  const revealFrame = useRef<number | null>(null);
+
+  const revealFocusedInput = useCallback(() => {
+    if (revealFrame.current !== null) cancelAnimationFrame(revealFrame.current);
+    revealFrame.current = requestAnimationFrame(() => {
+      revealFrame.current = null;
+      const input = [keyInput.current, restoreInput.current].find((item) => item?.isFocused());
+      if (input && Keyboard.isVisible()) {
+        keyboardScrollRef.current?.scrollResponderScrollNativeHandleToKeyboard(input, 32, true);
+      }
+    });
+  }, [keyboardScrollRef]);
+
+  useEffect(() => {
+    // Android reports the final keyboard frame after focus; focus also covers
+    // switching inputs while the keyboard is already open.
+    const subscription = Keyboard.addListener('keyboardDidShow', revealFocusedInput);
+    return () => {
+      subscription.remove();
+      if (revealFrame.current !== null) cancelAnimationFrame(revealFrame.current);
+      revealFrame.current = null;
+    };
+  }, [revealFocusedInput]);
 
   async function generate() {
     setBusy(true);
@@ -219,6 +248,8 @@ export function EncryptedBackupPanel() {
           <>
             <Muted>{t('backupSelected')}</Muted>
             <TextInput
+              ref={keyInput}
+              onFocus={revealFocusedInput}
               accessibilityLabel={t('backupEnterKey')}
               value={enteredKey}
               onChangeText={setEnteredKey}
@@ -264,6 +295,8 @@ export function EncryptedBackupPanel() {
                 <Heading>{t('backupRestoreTitle')}</Heading>
                 <Muted>{t('backupRestoreNotice')}</Muted>
                 <TextInput
+                  ref={restoreInput}
+                  onFocus={revealFocusedInput}
                   accessibilityLabel={t('backupRestoreTypeToConfirm')}
                   value={restoreText}
                   onChangeText={setRestoreText}

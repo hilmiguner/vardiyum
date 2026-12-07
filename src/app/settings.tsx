@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { Alert, Pressable, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Action, Heading, Muted, Page, Panel } from '../components/ui';
@@ -53,6 +53,7 @@ export default function SettingsScreen() {
   const { schedule, saveConfig, reload, loading, error } = useAppState();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
+  const keyboardScrollRef = useRef<ScrollView>(null);
 
   const initial = (): Draft => ({
     anchor: schedule.pattern?.anchorDate ?? localDateString(),
@@ -174,7 +175,12 @@ export default function SettingsScreen() {
   };
 
   return (
-    <Page title={t('settings')} settings={false} subtitle={t('setupSubtitle')}>
+    <Page
+      title={t('settings')}
+      settings={false}
+      subtitle={t('setupSubtitle')}
+      keyboardScrollRef={keyboardScrollRef}
+    >
       {loading ? (
         <Muted>{t('loading')}</Muted>
       ) : error ? (
@@ -351,7 +357,7 @@ export default function SettingsScreen() {
         </>
       )}
       <PayPeriodSettingsPanel timeZone={schedule.timeZone} />
-      <EncryptedBackupPanel />
+      <EncryptedBackupPanel keyboardScrollRef={keyboardScrollRef} />
     </Page>
   );
 }

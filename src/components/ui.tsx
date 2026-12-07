@@ -1,5 +1,5 @@
-import type { PropsWithChildren, ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import type { PropsWithChildren, ReactNode, RefObject } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Link } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -11,48 +11,67 @@ export function Page({
   title,
   subtitle,
   settings = true,
+  keyboardScrollRef,
 }: PropsWithChildren<{
   title: string;
   subtitle?: string;
   settings?: boolean;
+  keyboardScrollRef?: RefObject<ScrollView | null>;
 }>) {
   const palette = usePalette();
   const { t } = useTranslation();
+  const content = (
+    <ScrollView
+      ref={keyboardScrollRef}
+      keyboardShouldPersistTaps={keyboardScrollRef ? 'handled' : undefined}
+      contentContainerStyle={{ padding: 20, paddingBottom: 36, gap: 18 }}
+    >
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+        }}
+      >
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: palette.text, fontSize: 30, fontWeight: '800' }}>
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text style={{ color: palette.muted, marginTop: 6 }}>{subtitle}</Text>
+          ) : null}
+        </View>
+        {settings ? (
+          <Link href="/settings" asChild>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('settings')}
+              style={{ padding: 12, backgroundColor: palette.card, borderRadius: 14 }}
+            >
+              <Text style={{ color: palette.text, fontSize: 19 }}>⚙</Text>
+            </Pressable>
+          </Link>
+        ) : null}
+      </View>
+      {children}
+    </ScrollView>
+  );
+
   return (
     <SafeAreaView
       style={{ flex: 1, backgroundColor: palette.bg }}
       edges={settings ? ['top', 'left', 'right'] : ['top', 'right', 'bottom', 'left']}
     >
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 36, gap: 18 }}>
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-          }}
+      {keyboardScrollRef ? (
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: palette.text, fontSize: 30, fontWeight: '800' }}>
-              {title}
-            </Text>
-            {subtitle ? (
-              <Text style={{ color: palette.muted, marginTop: 6 }}>{subtitle}</Text>
-            ) : null}
-          </View>
-          {settings ? (
-            <Link href="/settings" asChild>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('settings')}
-                style={{ padding: 12, backgroundColor: palette.card, borderRadius: 14 }}
-              >
-                <Text style={{ color: palette.text, fontSize: 19 }}>⚙</Text>
-              </Pressable>
-            </Link>
-          ) : null}
-        </View>
-        {children}
-      </ScrollView>
+          {content}
+        </KeyboardAvoidingView>
+      ) : (
+        content
+      )}
     </SafeAreaView>
   );
 }
