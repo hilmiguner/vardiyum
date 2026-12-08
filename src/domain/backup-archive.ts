@@ -1,3 +1,9 @@
+import { utf8ByteLength } from './utf8-size.ts';
+import {
+  decodeSimpleEarningsJournal,
+  SIMPLE_EARNINGS_PREFIX,
+} from './simple-earnings-store.ts';
+
 /**
  * Offline encrypted backup interchange v1. This format intentionally has
  * NO database-restore operation: validation is read-only until a separately
@@ -126,7 +132,33 @@ export function validateBackupSnapshot(
       }
     }
   }
-  return input as unknown as BackupSnapshot;
+  const snapshot = input as unknown as BackupSnapshot;
+  validateSimpleEarningsBackup(snapshot);
+  return snapshot;
+}
+
+/** Validate the new journal without changing the v8 envelope or legacy rows. */
+function validateSimpleEarningsBackup(snapshot: BackupSnapshot): void {
+  const settings = snapshot.tables.find((table) => table.name === 'app_settings');
+  if (!settings) throw new Error('BACKUP_INCOMPLETE_TABLES');
+  const keyIndex = settings.columns.indexOf('key');
+  const valueIndex = settings.columns.indexOf('value');
+  // The generic parser also supports synthetic column fixtures. Actual SQLite
+  // v8 always supplies key/value; the real schema is checked by the repository.
+  if (keyIndex < 0 || valueIndex < 0) return;
+  const rows: { key: string; value: string }[] = [];
+  for (const row of settings.rows) {
+    const key = row[keyIndex];
+    if (typeof key !== 'string' || !key.startsWith(SIMPLE_EARNINGS_PREFIX)) continue;
+    const value = row[valueIndex];
+    if (typeof value !== 'string') throw new Error('BACKUP_INVALID_SIMPLE_EARNINGS');
+    rows.push({ key, value });
+  }
+  try {
+    decodeSimpleEarningsJournal(rows);
+  } catch {
+    throw new Error('BACKUP_INVALID_SIMPLE_EARNINGS');
+  }
 }
 
 export function previewBackup(snapshot: BackupSnapshot): BackupPreview {
@@ -176,7 +208,12 @@ export async function buildAuthenticatedPayload(
   if (serialized.length > BACKUP_MAX_PLAINTEXT_CHARS) throw new Error('BACKUP_TOO_LARGE');
   const digest = await sha256(serialized);
   if (!SHA256.test(digest)) throw new Error('BACKUP_INVALID_DIGEST');
-  return JSON.stringify({ format: BACKUP_PAYLOAD_FORMAT, sha256: digest, snapshot });
+  const payload = JSON.stringify({ format: BACKUP_PAYLOAD_FORMAT, sha256: digest, snapshot });
+  // AES-GCM combined data contains a 12-byte IV and 16-byte tag.
+  // Reject before allocating ciphertext if UTF-8 would exceed the envelope.
+  if (4 * Math.ceil((utf8ByteLength(payload) + 28) / 3) > BACKUP_MAX_ENVELOPE_CHARS - 128)
+    throw new Error('BACKUP_TOO_LARGE');
+  return payload;
 }
 
 export async function readAuthenticatedPayload(
@@ -215,6 +252,39 @@ export function encodeEncryptedEnvelope(ciphertextBase64: string): string {
     throw new Error('BACKUP_INVALID_CIPHERTEXT');
   return JSON.stringify({ format: BACKUP_FORMAT, ciphertextBase64 });
 }
+
+const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+/** Strict canonical Base64 to Uint8Array, matching Android native ByteArray input. */
+export function decodeBase64Bytes(value: string): Uint8Array {
+  if (
+    value.length < 4 ||
+    value.length > BACKUP_MAX_ENVELOPE_CHARS - 128 ||
+    !BASE64.test(value)
+  ) {
+    throw new Error('BACKUP_INVALID_CIPHERTEXT');
+  }
+  const pad = value.endsWith('==') ? 2 : value.endsWith('=') ? 1 : 0;
+  if (pad === 2 && (BASE64_ALPHABET.indexOf(value[value.length - 3]) & 15) !== 0) {
+    throw new Error('BACKUP_INVALID_CIPHERTEXT');
+  }
+  if (pad === 1 && (BASE64_ALPHABET.indexOf(value[value.length - 2]) & 3) !== 0) {
+    throw new Error('BACKUP_INVALID_CIPHERTEXT');
+  }
+  const bytes = new Uint8Array((value.length / 4) * 3 - pad);
+  let output = 0;
+  for (let index = 0; index < value.length; index += 4) {
+    const a = BASE64_ALPHABET.indexOf(value[index]);
+    const b = BASE64_ALPHABET.indexOf(value[index + 1]);
+    const c = value[index + 2] === '=' ? 0 : BASE64_ALPHABET.indexOf(value[index + 2]);
+    const d = value[index + 3] === '=' ? 0 : BASE64_ALPHABET.indexOf(value[index + 3]);
+    bytes[output++] = (a << 2) | (b >>> 4);
+    if (value[index + 2] !== '=') bytes[output++] = ((b & 15) << 4) | (c >>> 2);
+    if (value[index + 3] !== '=') bytes[output++] = ((c & 3) << 6) | d;
+  }
+  return bytes;
+}
+
 export function decodeEncryptedEnvelope(text: string): string {
   if (text.length > BACKUP_MAX_ENVELOPE_CHARS) throw new Error('BACKUP_TOO_LARGE');
   let parsed: unknown;

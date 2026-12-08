@@ -181,7 +181,6 @@ export function RoutineDayChecklist({
               ) : (
                 <Muted>{t('noRoutineHistory')}</Muted>
               )}
-              <Muted>{t('historyIsPreserved')}</Muted>
             </View>
           ) : null}
         </>

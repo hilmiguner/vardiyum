@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Alert, Pressable, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { Alert, Keyboard, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Action, Heading, Muted, Panel } from './ui';
@@ -8,11 +8,16 @@ import {
   createBackupSnapshot,
   getCurrentSchemaForReadOnlyPreview,
 } from '../data/backup-repository';
-import { createEncryptedBackup, openEncryptedBackup } from '../services/encrypted-backup';
+import {
+  checkFreshEncryptedBackup,
+  createEncryptedBackup,
+  openEncryptedBackup,
+} from '../services/encrypted-backup';
 import { commitCleanInstallRestore } from '../data/backup-restore-repository';
 import { useAppState } from '../state/app-state';
 import {
   pickEncryptedFile,
+  readEncryptedBackupFromCache,
   shareEncryptedFile,
   writeEncryptedFileToCache,
 } from '../services/encrypted-backup-files';
@@ -22,7 +27,11 @@ import type { BackupPreview, BackupSnapshot } from '../domain/backup-archive';
  * No auto-share or key logging. Restore only after authenticated preview,
  * explicit typed confirmation, pristine-target checks and atomic transaction.
  */
-export function EncryptedBackupPanel() {
+export function EncryptedBackupPanel({
+  keyboardScrollRef,
+}: {
+  keyboardScrollRef: RefObject<ScrollView | null>;
+}) {
   const { t } = useTranslation();
   const c = usePalette();
   const { reload, refreshReminders } = useAppState();
@@ -37,6 +46,31 @@ export function EncryptedBackupPanel() {
   );
   const [restoreText, setRestoreText] = useState('');
   const [busy, setBusy] = useState(false);
+  const keyInput = useRef<TextInput>(null);
+  const restoreInput = useRef<TextInput>(null);
+  const revealFrame = useRef<number | null>(null);
+
+  const revealFocusedInput = useCallback(() => {
+    if (revealFrame.current !== null) cancelAnimationFrame(revealFrame.current);
+    revealFrame.current = requestAnimationFrame(() => {
+      revealFrame.current = null;
+      const input = [keyInput.current, restoreInput.current].find((item) => item?.isFocused());
+      if (input && Keyboard.isVisible()) {
+        keyboardScrollRef.current?.scrollResponderScrollNativeHandleToKeyboard(input, 32, true);
+      }
+    });
+  }, [keyboardScrollRef]);
+
+  useEffect(() => {
+    // Android reports the final keyboard frame after focus; focus also covers
+    // switching inputs while the keyboard is already open.
+    const subscription = Keyboard.addListener('keyboardDidShow', revealFocusedInput);
+    return () => {
+      subscription.remove();
+      if (revealFrame.current !== null) cancelAnimationFrame(revealFrame.current);
+      revealFrame.current = null;
+    };
+  }, [revealFocusedInput]);
 
   async function generate() {
     setBusy(true);
@@ -44,9 +78,23 @@ export function EncryptedBackupPanel() {
     setFileUri(null);
     setKeySaved(false);
     try {
-      const { snapshot } = await createBackupSnapshot();
+      const { snapshot, expectedColumns } = await createBackupSnapshot();
       const encrypted = await createEncryptedBackup(snapshot);
       const uri = writeEncryptedFileToCache(encrypted.ciphertextFileContents);
+      // Do not offer a recovery key / Share until ciphertext is read back from
+      // cache and successfully authenticated with the newly generated key.
+      // This is an export preflight, never a SQLite restore or mutation.
+      let stored: string;
+      try {
+        stored = await readEncryptedBackupFromCache(uri);
+      } catch {
+        throw new Error('BACKUP_EXPORT_CHECK_CACHE_READ_FAILED');
+      }
+      if (stored !== encrypted.ciphertextFileContents) {
+        throw new Error('BACKUP_EXPORT_CHECK_CACHE_MISMATCH');
+      }
+      // Stage diagnostics apply only to this freshly generated ciphertext/key.
+      await checkFreshEncryptedBackup(stored, encrypted.recoveryKey, expectedColumns);
       setFileUri(uri);
       setRecoveryKey(encrypted.recoveryKey);
     } catch (reason) {
@@ -200,6 +248,8 @@ export function EncryptedBackupPanel() {
           <>
             <Muted>{t('backupSelected')}</Muted>
             <TextInput
+              ref={keyInput}
+              onFocus={revealFocusedInput}
               accessibilityLabel={t('backupEnterKey')}
               value={enteredKey}
               onChangeText={setEnteredKey}
@@ -245,6 +295,8 @@ export function EncryptedBackupPanel() {
                 <Heading>{t('backupRestoreTitle')}</Heading>
                 <Muted>{t('backupRestoreNotice')}</Muted>
                 <TextInput
+                  ref={restoreInput}
+                  onFocus={revealFocusedInput}
                   accessibilityLabel={t('backupRestoreTypeToConfirm')}
                   value={restoreText}
                   onChangeText={setRestoreText}

@@ -23,7 +23,7 @@ const REASONS = {
 } as const;
 
 /**
- * Display-only gross elapsed time. This never populates a payroll/work entry.
+ * Display-only planned work after configured break. This never populates a payroll/work entry.
  * Ambiguous boundaries are intentionally NOT guessed.
  */
 export function ScheduledDuration({ date, template, timeZone }: Props) {
@@ -42,7 +42,6 @@ export function ScheduledDuration({ date, template, timeZone }: Props) {
 
   if (interval?.status === 'rest') return null;
 
-  const wallMinutes = interval?.wallMinutes;
   const displayedDuration = (totalSeconds: number) => {
     const hours = Math.floor(totalSeconds / 3600);
     const minutes = Math.floor((totalSeconds % 3600) / 60);
@@ -56,19 +55,20 @@ export function ScheduledDuration({ date, template, timeZone }: Props) {
 
   return (
     <View style={{ gap: 4 }} accessibilityRole="summary">
-      {wallMinutes !== undefined ? (
-        <Text style={{ color: c.muted, fontSize: 13 }}>
-          {t('wallClockDuration', { duration: displayedDuration(wallMinutes * 60) })}
-        </Text>
-      ) : null}
       {interval?.status === 'resolved' ? (
         <>
           <Text style={{ color: c.text, fontSize: 14, fontWeight: '700' }}>
-            {t('actualElapsedTime', { duration: displayedDuration(interval.elapsedSeconds) })}
+            {t('plannedWorkDuration', {
+              duration: displayedDuration(
+                interval.wallMinutes * 60 - interval.breakMinutesPlanned * 60,
+              ),
+            })}
           </Text>
-          <Text style={{ color: c.muted, fontSize: 12 }}>
-            {t('unpaidBreakNotDeducted', { breakMinutes: interval.breakMinutesPlanned })}
-          </Text>
+          {interval.breakMinutesPlanned > 0 ? (
+            <Text style={{ color: c.muted, fontSize: 12 }}>
+              {t('plannedBreakShort', { minutes: interval.breakMinutesPlanned })}
+            </Text>
+          ) : null}
         </>
       ) : (
         <Text style={{ color: c.danger, fontSize: 13, fontWeight: '600' }}>
@@ -77,10 +77,6 @@ export function ScheduledDuration({ date, template, timeZone }: Props) {
             : t('invalidScheduleTimeZone')}
         </Text>
       )}
-      <Text style={{ color: c.muted, fontSize: 12 }}>
-        {t('scheduledTimeZone', { timeZone })}
-      </Text>
-      <Text style={{ color: c.muted, fontSize: 12 }}>{t('notActualWorkRecord')}</Text>
     </View>
   );
 }
