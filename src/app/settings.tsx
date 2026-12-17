@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { Alert, Pressable, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Action, Heading, Muted, Page, Panel } from '../components/ui';
-import { TimeZoneSettings } from '../components/time-zone-settings';
+import { NativeDateField } from '../components/native-date-field';
 import { EncryptedBackupPanel } from '../components/encrypted-backup-panel';
 import { PayPeriodSettingsPanel } from '../components/pay-period-settings-panel';
 import {
@@ -14,6 +14,7 @@ import {
   validateScheduleConfig,
 } from '../domain/shift-engine';
 import { useAppState } from '../state/app-state';
+import { assertRemovableShiftTemplate } from '../domain/shift-template-deletion';
 import { usePalette } from '../theme/colors';
 
 interface TemplateDraft {
@@ -29,8 +30,8 @@ interface Draft {
   anchor: string;
   days: string[];
   templates: TemplateDraft[];
+  removedIds: string[];
 }
-const SAMPLE = ['morning', 'morning', 'evening', 'evening', 'night', 'night', 'off', 'off'];
 const COLORS = ['#56A3FF', '#E8A86E', '#A18CF6', '#5EC59C', '#F4A4B4'];
 
 function toDraft(template: ShiftTemplate): TemplateDraft {
@@ -52,13 +53,15 @@ export default function SettingsScreen() {
   const { schedule, saveConfig, reload, loading, error } = useAppState();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
+  const keyboardScrollRef = useRef<ScrollView>(null);
 
   const initial = (): Draft => ({
     anchor: schedule.pattern?.anchorDate ?? localDateString(),
-    days: [...(schedule.pattern?.days ?? ['morning', 'evening', 'night', 'off'])],
+    days: [...(schedule.pattern?.days ?? ['morning'])],
     templates: (schedule.templates.length ? schedule.templates : DEFAULT_TEMPLATES).map(
       toDraft,
     ),
+    removedIds: [],
   });
   const view = draft ?? initial();
   const edit = (transform: (current: Draft) => Draft) =>
@@ -103,6 +106,32 @@ export default function SettingsScreen() {
     });
   };
 
+  const removeTemplate = (entry: TemplateDraft) => {
+    try {
+      assertRemovableShiftTemplate(entry.id, view.templates, view.days, schedule.overrides);
+    } catch {
+      Alert.alert(t('deleteShiftTypeTitle'), t('deleteShiftTypeInUse'));
+      return;
+    }
+    Alert.alert(t('deleteShiftTypeTitle'), t('deleteShiftTypeConfirm', { name: entry.name }), [
+      { text: t('cancel'), style: 'cancel' },
+      {
+        text: t('delete'),
+        style: 'destructive',
+        onPress: () =>
+          edit((before) => ({
+            ...before,
+            templates: before.templates.filter((item) => item.id !== entry.id),
+            removedIds:
+              schedule.templates.some((item) => item.id === entry.id) &&
+              !before.removedIds.includes(entry.id)
+                ? [...before.removedIds, entry.id]
+                : before.removedIds,
+          })),
+      },
+    ]);
+  };
+
   const save = async () => {
     if (loading || error) return;
     let valid;
@@ -129,18 +158,29 @@ export default function SettingsScreen() {
     }
     setSaving(true);
     try {
-      await saveConfig(valid.pattern, valid.templates);
+      await saveConfig(valid.pattern, valid.templates, view.removedIds);
       Alert.alert(t('saved'));
       router.back();
     } catch (reason) {
-      Alert.alert(t('databaseError'), reason instanceof Error ? reason.message : '');
+      const message = reason instanceof Error ? reason.message : '';
+      Alert.alert(
+        t('databaseError'),
+        message.includes('SHIFT_TEMPLATE_IN_USE') || message.includes('SHIFT_USED_BY_ROUTINE')
+          ? t('deleteShiftTypeReferenced')
+          : message,
+      );
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <Page title={t('settings')} settings={false} subtitle={t('setupSubtitle')}>
+    <Page
+      title={t('settings')}
+      settings={false}
+      subtitle={t('setupSubtitle')}
+      keyboardScrollRef={keyboardScrollRef}
+    >
       {loading ? (
         <Muted>{t('loading')}</Muted>
       ) : error ? (
@@ -152,26 +192,11 @@ export default function SettingsScreen() {
       ) : (
         <>
           <Panel>
-            <Heading>{t('anchorDate')}</Heading>
-            <TextInput
+            <NativeDateField
+              label={t('anchorDate')}
               value={view.anchor}
-              onChangeText={(anchor) => edit((before) => ({ ...before, anchor }))}
-              maxLength={10}
-              autoCapitalize="none"
-              accessibilityLabel={t('anchorDate')}
-              placeholder="2026-11-15"
-              placeholderTextColor={c.muted}
-              style={{
-                color: c.text,
-                fontSize: 17,
-                backgroundColor: c.cardAlt,
-                borderRadius: 12,
-                padding: 14,
-                borderWidth: 1,
-                borderColor: c.border,
-              }}
+              onChange={(anchor) => edit((before) => ({ ...before, anchor }))}
             />
-            <Muted>{t('scheduleZone', { zone: schedule.timeZone })}</Muted>
             <Heading>
               {t('cycle')} ({view.days.length})
             </Heading>
@@ -233,16 +258,6 @@ export default function SettingsScreen() {
                 <Text style={{ color: c.text, textAlign: 'center' }}>− {t('removeDay')}</Text>
               </Pressable>
             </View>
-            <Action
-              label={t('example')}
-              onPress={() =>
-                edit((before) => ({
-                  ...before,
-                  anchor: localDateString(),
-                  days: [...SAMPLE],
-                }))
-              }
-            />
           </Panel>
 
           <Panel>
@@ -302,6 +317,22 @@ export default function SettingsScreen() {
                   </View>
                 )}
                 {template.isRestDay ? <Muted>{t('restDay')}</Muted> : null}
+                {view.templates.length > 1 ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t('deleteShiftType')}: ${template.name}`}
+                    onPress={() => removeTemplate(template)}
+                    style={{
+                      alignSelf: 'flex-start',
+                      paddingVertical: 10,
+                      paddingHorizontal: 12,
+                    }}
+                  >
+                    <Text style={{ color: c.text, fontWeight: '700' }}>
+                      {t('deleteShiftType')}
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View>
             ))}
             <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -323,11 +354,10 @@ export default function SettingsScreen() {
             <Muted>{t('overnightHint')}</Muted>
           </Panel>
           <Action label={t('save')} onPress={() => void save()} disabled={saving} />
-          <TimeZoneSettings />
         </>
       )}
       <PayPeriodSettingsPanel timeZone={schedule.timeZone} />
-      <EncryptedBackupPanel />
+      <EncryptedBackupPanel keyboardScrollRef={keyboardScrollRef} />
     </Page>
   );
 }

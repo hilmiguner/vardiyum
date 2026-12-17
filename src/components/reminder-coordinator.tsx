@@ -14,6 +14,7 @@ import {
   prepareReminderChannel,
 } from '../services/routine-notifications';
 import { useAppState } from '../state/app-state';
+import { readDeviceTimeZone } from '../services/device-time-zone';
 
 /**
  * Serialize reconciliations: an older update must never win the race and
@@ -33,6 +34,9 @@ export function syncLocalRoutineReminders(
         await reconcileReminderRequests(notificationPort, []);
         return;
       }
+      // Opt-out must cancel owned reminders even while a zone update is pending.
+      const zone = readDeviceTimeZone();
+      if (zone && zone !== schedule.timeZone) return;
       await prepareReminderChannel();
       const now = new Date();
       const { rules, completedKeys } = await loadReminderData(
@@ -46,12 +50,13 @@ export function syncLocalRoutineReminders(
         plan.skippedAmbiguous ||
         plan.skippedNonexistent ||
         plan.skippedOverLimit ||
-        plan.skippedStaleTimeZone
+        plan.skippedStaleTimeZone ||
+        result.limited
       ) {
         console.info('ROUTINE_REMINDER_SYNC_SKIPS', {
           ambiguous: plan.skippedAmbiguous,
           nonexistent: plan.skippedNonexistent,
-          limited: plan.skippedOverLimit,
+          limited: plan.skippedOverLimit + result.limited,
           staleTimeZone: plan.skippedStaleTimeZone,
         });
       }

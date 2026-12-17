@@ -1,10 +1,12 @@
-import { useState } from 'react';
-import { useRouter } from 'expo-router';
-import { Alert, Pressable, Text, TextInput, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { Alert, AppState, Pressable, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Action, Heading, Muted, Page, Panel } from '../../components/ui';
 import { ScheduledDuration } from '../../components/scheduled-duration';
+import { RoutineDayChecklist } from '../../components/routine-day-checklist';
+import { SimpleCalendarEarningsPanel } from '../../components/simple-earnings-panel';
 import { BoundaryChoiceEditor } from '../../components/boundary-choice-editor';
 import { ActualWorkEditor } from '../../components/actual-work-editor';
 import { calendarEditorSourceKey } from '../../domain/calendar-editor-source';
@@ -13,6 +15,7 @@ import {
   calendarDateInZone,
   calendarOrdinal,
   moveMonth,
+  refreshCalendarClockInstant,
   resolveShift,
   type ShiftTemplate,
 } from '../../domain/shift-engine';
@@ -21,21 +24,51 @@ import { usePalette } from '../../theme/colors';
 
 function timeLabel(template: ShiftTemplate): string {
   if (template.isRestDay) return '—';
-  return `${template.startsAt} – ${template.endsAt}${template.endDayOffset === 1 ? ' (+1)' : ''}`;
+  return `${template.startsAt} – ${template.endsAt}`;
 }
 
 export default function CalendarScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const { schedule, loading, error, changeDay, reload } = useAppState();
   const c = usePalette();
-  const today = calendarDateInZone(schedule.timeZone);
+  const [clockInstant, setClockInstant] = useState(() => Date.now());
+  useFocusEffect(
+    useCallback(() => {
+      const refreshDate = () => {
+        setClockInstant((previous) =>
+          refreshCalendarClockInstant(previous, Date.now(), schedule.timeZone),
+        );
+      };
+      refreshDate();
+      const timer = setInterval(refreshDate, 15_000);
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') refreshDate();
+      });
+      return () => {
+        clearInterval(timer);
+        subscription.remove();
+      };
+    }, [schedule.timeZone]),
+  );
+  // Refresh eligibility and estimates across midnight without moving a
+  // deliberately selected calendar day or overwriting its note draft.
+  const today = calendarDateInZone(schedule.timeZone, new Date(clockInstant));
   const [visibleMonth, setVisibleMonth] = useState(today.slice(0, 7) + '-01');
   const [selectedDate, setSelectedDate] = useState(today);
   const [noteDraft, setNoteDraft] = useState<{ date: string; value: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [showWorkDetails, setShowWorkDetails] = useState(false);
 
   const ordinal = calendarOrdinal(visibleMonth);
+  const monthTitle = new Intl.DateTimeFormat(
+    i18n.language.startsWith('tr') ? 'tr-TR' : 'en-US',
+    {
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    },
+  ).format(new Date(ordinal * 86_400_000));
   const firstWeekday = (new Date(ordinal * 86_400_000).getUTCDay() + 6) % 7;
   const numberOfDays = calendarOrdinal(moveMonth(visibleMonth, 1)) - ordinal;
   const cells = Array.from({ length: firstWeekday + numberOfDays }, (_, index) =>
@@ -104,7 +137,7 @@ export default function CalendarScreen() {
               >
                 <Text style={{ color: c.text, fontSize: 22 }}>‹</Text>
               </Pressable>
-              <Heading>{visibleMonth.slice(0, 7)}</Heading>
+              <Heading>{monthTitle}</Heading>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t('nextMonth')}
@@ -120,7 +153,13 @@ export default function CalendarScreen() {
                   key={index}
                   style={{ width: '14.2857%', alignItems: 'center', paddingVertical: 6 }}
                 >
-                  <Text style={{ color: c.muted, fontSize: 11 }}>{day}</Text>
+                  <Text
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={1.4}
+                    style={{ color: c.muted, fontSize: 11 }}
+                  >
+                    {day}
+                  </Text>
                 </View>
               ))}
               {cells.map((date, index) => {
@@ -135,13 +174,15 @@ export default function CalendarScreen() {
                       <Pressable
                         accessibilityRole="button"
                         accessibilityLabel={`${date} ${shift?.template.name ?? ''}`}
+                        accessibilityState={{ selected: active }}
                         onPress={() => {
                           setSelectedDate(date);
                           setNoteDraft(null);
                         }}
                         style={{
                           minHeight: 57,
-                          padding: 5,
+                          paddingVertical: 5,
+                          paddingHorizontal: 1,
                           borderRadius: 10,
                           borderWidth: active ? 2 : 1,
                           borderColor: active ? c.accent : c.border,
@@ -151,7 +192,19 @@ export default function CalendarScreen() {
                           gap: 3,
                         }}
                       >
-                        <Text style={{ color: c.text, fontWeight: active ? '800' : '500' }}>
+                        <Text
+                          numberOfLines={1}
+                          maxFontSizeMultiplier={1.4}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.85}
+                          style={{
+                            color: c.text,
+                            fontSize: 14,
+                            fontWeight: active ? '800' : '500',
+                            width: '100%',
+                            textAlign: 'center',
+                          }}
+                        >
                           {Number(date.slice(8))}
                         </Text>
                         <View
@@ -240,20 +293,35 @@ export default function CalendarScreen() {
               />
             ) : null}
           </Panel>
+          <SimpleCalendarEarningsPanel
+            key={selectedDate}
+            today={today}
+            selectedDate={selectedDate}
+            template={chosen?.template ?? null}
+          />
+          <RoutineDayChecklist key={selectedDate} date={selectedDate} showHistory />
           {chosen && (
             <>
-              <BoundaryChoiceEditor
-                key={editorSourceKey + ':boundary'}
-                date={selectedDate}
-                template={chosen.template}
-                timeZone={schedule.timeZone}
+              <Action
+                label={t(showWorkDetails ? 'hideWorkDetails' : 'showWorkDetails')}
+                onPress={() => setShowWorkDetails((value) => !value)}
               />
-              <ActualWorkEditor
-                key={editorSourceKey + ':work'}
-                date={selectedDate}
-                template={chosen.template}
-                timeZone={schedule.timeZone}
-              />
+              {showWorkDetails ? (
+                <>
+                  <BoundaryChoiceEditor
+                    key={editorSourceKey + ':boundary'}
+                    date={selectedDate}
+                    template={chosen.template}
+                    timeZone={schedule.timeZone}
+                  />
+                  <ActualWorkEditor
+                    key={editorSourceKey + ':work'}
+                    date={selectedDate}
+                    template={chosen.template}
+                    timeZone={schedule.timeZone}
+                  />
+                </>
+              ) : null}
             </>
           )}
         </>

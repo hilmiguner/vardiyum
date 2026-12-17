@@ -1,5 +1,7 @@
 # Configurable Pay Period — Issue #22
 
+> **2026-11-30 — Scope exception (user request):** Physical acceptance paused after D01; simplified earnings, overtime, leave, severance and dated pay changes now in MVP via [#47](https://github.com/hilmiguner/vardiyum/issues/47) and [SIMPLE-EARNINGS-DESIGN.md](SIMPLE-EARNINGS-DESIGN.md). Prior limitations below are historical; exact statutory payroll remains out of scope, estimates must not mislead. Calculation policy confirmation and additive migration precede UI work. New native builds and acceptance required; all other #38 gates remain. Runtime unchanged.
+
 Status (2026-11-15): domain, persisted 1–28 preference and separate custom-break audit are in main; actual custom-period salary reports remain pending.
 
 ## First increment: explicit day-of-month boundaries

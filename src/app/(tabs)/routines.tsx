@@ -4,6 +4,7 @@ import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Action, Heading, Muted, Page, Panel } from '../../components/ui';
+import { NativeDateField } from '../../components/native-date-field';
 import { RoutineDayChecklist } from '../../components/routine-day-checklist';
 import { ReminderConsentPanel } from '../../components/reminder-consent-panel';
 import {
@@ -355,21 +356,10 @@ export default function RoutinesScreen() {
       ) : (
         <>
           <Panel>
-            <Heading>{t('viewRoutineDate')}</Heading>
-            <TextInput
-              accessibilityLabel={t('viewRoutineDate')}
+            <NativeDateField
+              label={t('viewRoutineDate')}
               value={dateInput}
-              onChangeText={setDateInput}
-              maxLength={10}
-              placeholder="2026-11-15"
-              placeholderTextColor={c.muted}
-              style={{
-                borderWidth: 1,
-                borderColor: c.border,
-                borderRadius: 12,
-                padding: 12,
-                color: c.text,
-              }}
+              onChange={setDateInput}
             />
             <Action label={t('showDate')} onPress={setDate} />
           </Panel>

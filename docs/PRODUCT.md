@@ -1,5 +1,7 @@
 # Vardiyum — Ürün Tanımı (MVP)
 
+> **2026-11-30 — Scope exception (user request):** Physical acceptance paused after D01; simplified earnings, overtime, leave, severance and dated pay changes now in MVP via [#47](https://github.com/hilmiguner/vardiyum/issues/47) and [SIMPLE-EARNINGS-DESIGN.md](SIMPLE-EARNINGS-DESIGN.md). Prior limitations below are historical; exact statutory payroll remains out of scope, estimates must not mislead. Calculation policy confirmation and additive migration precede UI work. New native builds and acceptance required; all other #38 gates remain. Runtime unchanged.
+
 > **2026-11-16 GÜNCEL ÖNCELİK — MVP KAPSAMI DONDURULDU.** [Kesin MVP çıkış/teslim kapıları](MVP-SCOPE-FREEZE.md) ve [Issue #38](https://github.com/hilmiguner/vardiyum/issues/38) önce okunmalı. **Kapalı beta için 3 teslim aşaması; App Store + Google Play yayını dahil toplam 4 aşama.** Eski aşağıdaki “NEXT” başlıkları tarihsel bağlamdır; fixed→fixed gerçek OT motoru, fixed↔hourly ve benzeri detaylı maaş senaryoları artık **v1.1+**. Beta öncesi gerçek Android/iOS cihaz QA atlanamaz. `main` kod PR #37 ile `a246dba2b500edc039ac04c86f4e220a59a5921d`, [main CI](https://github.com/hilmiguner/vardiyum/actions/runs/43844467382) SUCCESS 319/319 Node; **native QA değil**.
 
 

@@ -101,6 +101,9 @@ const resources = {
         'Dönem: {{from}} – {{to}}\nTahmini toplam: {{total}}\nÇalışma kalemi: {{work}} · ek kalem: {{adjustments}}\nDosya tüm kaynak kimlikleri, saatleri, ücretleri ve notları içerir. Seçtiğin uygulama bunları görebilir. Takvim ayı raporuyla toplama. Bu resmî bordro değildir. Onaydan sonra kaynaklar yeniden okunur; değişmişse paylaşım iptal edilir.',
       earnCustomExportConfirm: 'Dosyayı paylaş',
       earnCustomExportFailed: 'Özel dönem raporu paylaşılamadı',
+      earnCustomExportCleanupTitle: 'Geçici dosya temizlenemedi',
+      earnCustomExportCleanupFailed:
+        'Önceki rapor dosyası temizlenemedi. Uygulamayı yeniden açıp tekrar dene. Temizlik başarılı olana kadar yeni rapor paylaşılmaz.',
       earnCombinedTitle: 'Özel maaş dönemi: birleşik kazanç tahmini',
       earnCombinedExplanation:
         'Yalnız doğrulanmış gerçek saatlik çalışma YA DA kullanıcı tarafından seçilmiş sabit ücret ile ayrı onaylı fazla mesai ve açıkça döneme atanmış prim/kesinti/düzeltme birleştirilir. Belirsiz kaynak, farklı para birimi veya geçersiz revizyon varsa toplam gösterilmez.',
@@ -118,6 +121,9 @@ const resources = {
       earnCombinedAdjustment: 'Döneme açıkça atanmış ek kalemler (işaretli): {{amount}}',
       earnCombinedTrace:
         'Sabit ücret beyanı {{baseRev}} · mesai onayı {{otRev}} ({{otPolicy}}) · doğrulanmış net süre {{netSeconds}} sn · fazla mesai {{overtimeSeconds}} sn',
+      earnCombinedOvertime_not_applicable: 'Uygulanmaz',
+      earnCombinedOvertime_include_logged_overtime: 'Kayıtlı mesai dahil',
+      earnCombinedOvertime_exclude_logged_overtime: 'Kayıtlı mesai hariç',
       earnCombinedProfileSources: 'Ücret profili kaynakları',
       earnCombinedProfile: 'Profil {{id}} · değişmez kaynak sürümü {{revision}}',
       earnCombinedWorkSources: 'Gerçek çalışma kaynakları',
@@ -346,20 +352,18 @@ const resources = {
       earnCustomBreakInvalid: 'Özel dönem mola kaydı geçersiz veya güncel değil',
       earnCustomBreakNotEnabled:
         'Henüz Kazanç raporu, ücret profilleri veya CSV/JSON bu özel dönem beyanını kullanmaz. Hesaplama ve eski aylık mola geçmişi değişmez.',
-      payPeriodPreferenceTitle: 'Maaş dönemi başlangıcı (hazırlık)',
-      payPeriodPreferenceExplanation:
-        'Maaş dönemin ayın 1’i dışında başlayabilir. Başlangıç günü takvim ayı raporunu değiştirmez; doğrulanmış özel dönem tahminleri ayrı görüntülenir.',
+      payPeriodPreferenceTitle: 'Maaş hesaplama dönemi',
+      payPeriodPreferenceExplanation: 'Maaşın hangi günden hangi güne hesaplanıyor?',
       payPeriodPreferenceStartDay: 'Dönem başlangıç günü (1–28)',
-      payPeriodPreferenceHint:
-        'Örneğin 26 seçilirse dönem ayın 26’sında başlar ve sonraki ayın 25’inde biter. 29–31 Şubat ayı nedeniyle bu sürümde desteklenmiyor.',
+      payPeriodPreferenceHint: 'Takvim ayı için 1, 26–25 arası için 26 seç.',
       payPeriodPreferenceInvalid: '1–28 arasında bir tam gün seç.',
-      payPeriodPreviewDates: 'Örnek mevcut dönem: {{start}} – {{end}} ({{zone}})',
+      payPeriodPreviewDates: 'Maaş dönemi: {{start}} – {{end}}',
       payPeriodPreviewUnavailable: 'Bu saat diliminde dönem önizlemesi oluşturulamadı.',
       payPeriodPreferenceSave: 'Maaş dönemi tercihini kaydet',
       payPeriodPreferenceSaved: 'Maaş dönemi başlangıç tercihi cihazda kaydedildi.',
       payPeriodPreferenceError: 'Maaş dönemi tercihi okunamadı veya kaydedilemedi',
       payPeriodPreferenceNotEnabled:
-        'Takvim ayı raporu korunur. 2–28 seçersen özel dönem tahmini desteklenen ücret ve mola kaynakları doğrulanınca ayrıca gösterilir. Desteklenmeyen profil geçişlerinde tutar gösterilmez.',
+        'Eski takvim ayı raporları korunur. Yeni dönemde zam veya kısmi ücret varsa teyitli dönem tutarı gerekebilir.',
       greeting: 'Bugünkü planın',
       nextShift: 'Sonraki gün',
       shiftToday: 'Bugünkü vardiya',
@@ -373,7 +377,9 @@ const resources = {
       evening: 'Akşam',
       night: 'Gece',
       noPattern: 'Henüz bir vardiya düzenin yok.',
-      anchorDate: 'Döngü başlangıç tarihi (YYYY-AA-GG)',
+      anchorDate: 'Döngü başlangıç tarihi',
+      nativeChooseDate: 'Tarih seç',
+      nativeChooseMonth: 'Ay seç',
       cycle: 'Vardiya döngüsü',
       addDay: 'Gün ekle',
       removeDay: 'Son günü sil',
@@ -388,8 +394,7 @@ const resources = {
       upcoming: 'Önümüzdeki 14 gün',
       noRoutines: 'Henüz rutin kuralı bulunmuyor.',
       reminderGlobalTitle: 'Yerel rutin hatırlatmaları',
-      reminderGlobalExplanation:
-        'Rutinlerinde isteğe bağlı saat belirleyebilirsin. Bildirim izni yalnızca Etkinleştir düğmesine dokunduğunda istenir; internet veya hesap gerekmez.',
+      reminderGlobalExplanation: 'Görevlerin için bildirim al.',
       reminderPermissionOn: 'Bildirimler etkin. Yaklaşan görevler cihazda planlanır.',
       reminderPermissionOff: 'Bildirimler kapalı; görevler yine çalışır.',
       reminderPermissionDenied:
@@ -397,7 +402,7 @@ const resources = {
       enableReminders: 'Bildirimleri etkinleştir',
       disableReminders: 'Bildirimleri kapat',
       reminderBestEffort:
-        'Önümüzdeki 14 gün için en fazla 48 hatırlatma planlanır (günde en fazla 6). İşletim sistemi teslim zamanını geciktirebilir; kesin alarm değildir.',
+        'En fazla 48 yaklaşan görev için, cihazın kapasitesine göre bildirim planlanır. Uygulamayı düzenli aç.',
       reminderTimeTitle: 'Hatırlatma saati (SS:DD, isteğe bağlı)',
       reminderTimeHint:
         'Boş bırakılırsa bildirim yok. Saat {{timeZone}} bölgesine göre yorumlanır; yaz/kış saati geçişindeki belirsiz saatler atlanır.',
@@ -411,7 +416,7 @@ const resources = {
       historyIsPreserved: 'Rutin adı değişse veya arşivlense de işlem geçmişi korunur.',
       wasCompleted: 'Tamamlandı',
       wasUndone: 'Geri alındı',
-      viewRoutineDate: 'Gün seç (YYYY-AA-GG)',
+      viewRoutineDate: 'Gün seç',
       showDate: 'Günü göster',
       manageRoutineRules: 'Rutin kurallarını yönet',
       noRoutineRules: 'Henüz rutin kuralı oluşturulmadı.',
@@ -453,9 +458,9 @@ const resources = {
       backupRestoreRows:
         '{{count}} kayıt aktarıldı. Bildirimler güvenlik için kapatıldı; yeniden açık onay vermelisin. Gerçek cihaz kabulü henüz yapılmadı.',
       backupRestoreRejected: 'Geri yükleme reddedildi. Mevcut veriler korunuyor.',
-      backupTitle: 'Şifreli yerel yedek (ilk sürüm)',
+      backupTitle: 'Şifreli yedek',
       backupDescription:
-        'Uygulamanın mevcut SQLite v8 kayıtlarını yeni, rastgele üretilmiş AES-256-GCM anahtarıyla şifreler. Dosya yalnızca sen paylaşmayı seçersen uygulama dışına çıkar. Anahtar dosyanın içinde değildir.',
+        'Verilerini yedekle. Yedek dosyasını ve kurtarma anahtarını güvenli bir yerde sakla.',
       backupCreate: 'Yeni şifreli yedek oluştur',
       backupRecoveryWarning:
         'UYARI: Bu 64 karakterlik kurtarma anahtarını yedek dosyasından AYRI ve güvenli bir yerde sakla. Kaybolursa bu yedeği açamayız. Anahtarı sohbetlere veya başkalarına gönderme.',
@@ -465,9 +470,9 @@ const resources = {
       backupHideKey: 'Anahtarı ekrandan gizle',
       backupError: 'Yedek oluşturulamadı',
       backupShareError: 'Şifreli yedek paylaşılamadı',
-      backupVerifyTitle: 'Yedek seç ve doğrula (yalnızca önizleme)',
+      backupVerifyTitle: 'Yedek kontrolü',
       backupPreviewOnlyWarning:
-        'Yedeği seçip anahtarı girerek şifre çözümünü, veri bütünlüğünü, tablo şemasını ve satır sayılarını kontrol edebilirsin. Bu aşamada hiçbir veri içeri alınmaz veya mevcut SQLite kayıtları değiştirilmez.',
+        'Yedeğini ve anahtarını seç. Bu kontrol mevcut verilerini değiştirmez.',
       backupSelectFile: 'Şifreli .vdb dosyasını seç',
       backupSelected: 'Şifreli dosya seçildi. Kurtarma anahtarını gir.',
       backupEnterKey: '64 karakterlik kurtarma anahtarı',
@@ -521,7 +526,7 @@ const resources = {
       earnExportFailed: 'Tahmini rapor paylaşılamadı',
       earnSubtitle: 'Kayıtlarına dayanan, açıklanabilir tahmini kazanç',
       earnChooseMonth: 'Hesaplanacak ay',
-      earnMonth: 'Ay (YYYY-AA)',
+      earnMonth: 'Ay seç',
       earnViewMonth: 'Ayı görüntüle',
       earnSafetyWarning:
         'Yalnızca kendi beyan ettiğin çalışma kayıtları kullanılır. Vergi, SGK, resmî bordro, sözleşme yorumu veya işveren onayı hesaplanmaz.',
@@ -529,20 +534,22 @@ const resources = {
       earnHideProfileEditor: 'Profil formunu gizle',
       earnImmutableProfileHint:
         'Profiller geçerli oldukları ayın ilk gününden itibaren uygulanır. Mevcut profili değiştirmek yerine yeni bir ay için yeni profil ekle.',
-      earnEffectiveFrom: 'Profil başlangıcı (YYYY-AA-01)',
+      earnEffectiveFrom: 'Profil başlangıç ayı',
       earnModel: 'Ücret modeli',
       earnModelHourly: 'Saatlik ücret',
       earnModelMonthly: 'Sabit aylık tutar',
       earnCurrency: 'Para birimi (iki ondalıklı)',
       earnHourlyRate: 'Bir saatlik ücret',
       earnMonthlyBase: 'Tam ay için sabit tutar',
-      earnThresholdMinutes: 'Dönem içi fazla mesai eşiği (dakika, isteğe bağlı)',
+      earnThresholdMinutes: 'Fazla mesai hangi süreden sonra başlasın? (dakika)',
       earnThresholdPlaceholder: 'Boşsa fazla mesai katsayısı uygulanmaz',
       earnThresholdWarning:
-        'Bu eşik ve çarpan tamamen senin seçimin. Herhangi bir mevzuat katsayısı otomatik uygulanmaz.',
+        'Örnek: 180 saat = 10.800 dakika. Yalnız kaydedilmiş gerçek çalışmanın bu sınırı aşan kısmı mesai sayılır; yasal sınır otomatik belirlenmez.',
       earnOvertimeHourlyRate: 'Aylık modele ek mesai saatlik ücreti',
-      earnMultiplierNumerator: 'Çarpan payı',
-      earnMultiplierDenominator: 'Çarpan paydası',
+      earnMultiplierNumerator: 'Katsayının üst sayısı',
+      earnMultiplierDenominator: 'Katsayının alt sayısı',
+      earnMultiplierHelp:
+        'Katsayı = üst sayı ÷ alt sayı. 3 ÷ 2 = 1,5 kat; 2 ÷ 1 = 2 kat. Şimdilik aynı dönemde tek katsayı vardır; normal ve bayram mesaileri ayrı sınıflandırılmaz.',
       earnSaveProfile: 'Ücret profilini kaydet',
       earnProfileSaved: 'Ücret profili kaydedildi.',
       earnProfileError: 'Ücret profili kaydedilemedi',
@@ -592,7 +599,7 @@ const resources = {
       scheduleZone: 'Takvim saat dilimi: {{zone}}',
       shiftTypes: 'Vardiya türleri ve saatleri',
       shiftTypesHint:
-        'İsimleri, saatleri ve molaları düzenle; döngü günlerine dokunarak türleri değiştir.',
+        'İsimleri, saatleri ve molaları düzenle. Döngü gününe dokunup vardiya türünü değiştir; kullanılmayan türleri silebilirsin.',
       shiftName: 'Vardiya adı',
       startTime: 'Başlangıç',
       endTime: 'Bitiş',
@@ -600,6 +607,14 @@ const resources = {
       restDay: 'Çalışılmayan gün',
       addShift: 'Vardiya ekle',
       addRest: 'İzin ekle',
+      deleteShiftType: 'Bu türü sil',
+      deleteShiftTypeTitle: 'Vardiya türünü sil',
+      deleteShiftTypeConfirm: '{{name}} silinsin mi? Bu işlem Kaydet ile uygulanır.',
+      deleteShiftTypeInUse:
+        'Önce bu türü kullanan döngü günlerini başka bir vardiya/izin türüyle değiştir; tek günlük değişiklik varsa onu da kaldır. Sonra tekrar silmeyi dene.',
+      deleteShiftTypeReferenced:
+        'Bu vardiya türüne bağlı kayıtlı rutinler veya özel günler var. Önce bağlantıları kaldır.',
+      deleteShiftTypeFailed: 'Vardiya türü silinemedi. Kayıtları kontrol et.',
       overnightHint:
         'Bitiş saati başlangıçtan önce veya aynıysa vardiya ertesi gün biter; aynı saat 24 saatlik vardiyadır.',
       customName: 'Yeni vardiya',
@@ -621,6 +636,10 @@ const resources = {
       dayNote: 'İsteğe bağlı açıklama',
       restoreCycle: 'Normal döngüye döndür',
       hoursAndMinutes: '{{hours}} sa {{minutes}} dk{{seconds}}',
+      plannedWorkDuration: 'Planlanan çalışma: {{duration}}',
+      plannedBreakShort: 'Mola: {{minutes}} dk',
+      showWorkDetails: 'Çalışma ayrıntıları',
+      hideWorkDetails: 'Çalışma ayrıntılarını kapat',
       wallClockDuration: 'Planlanan saat aralığı: {{duration}}',
       actualElapsedTime: 'Saat dilimine göre geçen süre: {{duration}}',
       unpaidBreakNotDeducted: 'Planlanan mola: {{breakMinutes}} dk (süreden düşülmedi)',
@@ -651,6 +670,10 @@ const resources = {
       scheduleTimeZoneTitle: 'Programın saat dilimi',
       currentTimeZone: 'Kayıtlı saat dilimi: {{zone}}',
       timeZoneIdentifier: 'IANA saat dilimi',
+      chooseTimeZone: 'Şehir veya saat dilimi seç',
+      timeZoneSearch: 'Şehir / bölge ara',
+      noTimeZones: 'Eşleşen şehir bulunamadı.',
+      deviceTimeZone: 'Telefonun saat dilimi',
       zoneChangeWarning:
         'Saat dilimini değiştirmek planlanan saatlerin UTC karşılığını değiştirir. Gerçek mesai kayıtları değişmez.',
       changeTimeZone: 'Saat dilimini değiştir',
@@ -673,7 +696,7 @@ const resources = {
       actualRecordingZone: 'Giriş ve çıkış saat dilimi: {{timeZone}}',
       actualStartClock: 'Gerçek giriş (SS:DD)',
       actualEndClock: 'Gerçek çıkış (SS:DD)',
-      actualEndDate: 'Gerçek çıkış tarihi (YYYY-AA-GG)',
+      actualEndDate: 'Çıkış tarihi',
       actualBreak: 'Gerçek mola (dk)',
       actualNote: 'Çalışma notu',
       actualRepeatedTime: '{{boundary}} iki kez yaşanıyor; hangisini kastettiğini seç.',
@@ -795,6 +818,9 @@ const resources = {
         'Period: {{from}} – {{to}}\nEstimated total: {{total}}\nWork lines: {{work}} · adjustment lines: {{adjustments}}\nThis file includes source IDs, UTC times, salary amounts and notes. The receiving app may access them. Do not add calendar-month totals. This is not an official payslip. Sources are re-read after confirmation; changed sources cancel sharing.',
       earnCustomExportConfirm: 'Share this file',
       earnCustomExportFailed: 'Unable to share custom period report',
+      earnCustomExportCleanupTitle: 'Temporary file cleanup failed',
+      earnCustomExportCleanupFailed:
+        'A previous report file could not be removed. Restart the app and try again. New reports cannot be shared until cleanup succeeds.',
       earnCombinedTitle: 'Custom pay period: combined earnings estimate',
       earnCombinedExplanation:
         'Only verified logged hourly work OR an explicitly chosen fixed base plus separately approved overtime is combined with bonuses, deductions and corrections expressly assigned to this pay period. Missing provenance, currency mismatch or stale revisions block the total.',
@@ -812,6 +838,9 @@ const resources = {
       earnCombinedAdjustment: 'Explicitly allocated signed adjustments: {{amount}}',
       earnCombinedTrace:
         'Fixed base statement {{baseRev}} · overtime consent {{otRev}} ({{otPolicy}}) · verified net {{netSeconds}} sec · overtime {{overtimeSeconds}} sec',
+      earnCombinedOvertime_not_applicable: 'Not applicable',
+      earnCombinedOvertime_include_logged_overtime: 'Recorded overtime included',
+      earnCombinedOvertime_exclude_logged_overtime: 'Recorded overtime excluded',
       earnCombinedProfileSources: 'Pay profile sources',
       earnCombinedProfile: 'Profile {{id}} · immutable source revision {{revision}}',
       earnCombinedWorkSources: 'Actual-work source lines',
@@ -1044,20 +1073,18 @@ const resources = {
       earnCustomBreakInvalid: 'Invalid or stale custom-period break allocation',
       earnCustomBreakNotEnabled:
         'Earnings reports, pay profiles and CSV/JSON exports do not yet use this custom-period declaration. Calendar-month reports and existing break history are unchanged.',
-      payPeriodPreferenceTitle: 'Pay period start (preparation)',
-      payPeriodPreferenceExplanation:
-        'Your pay period can start after the 1st. Calendar-month reports stay unchanged; verified custom-period estimates are shown separately.',
+      payPeriodPreferenceTitle: 'Pay period',
+      payPeriodPreferenceExplanation: 'Choose the first day of your pay period.',
       payPeriodPreferenceStartDay: 'Period start day (1–28)',
-      payPeriodPreferenceHint:
-        'For example, 26 means the period starts on the 26th and closes on the 25th of the following month. Days 29–31 are not supported yet because of February.',
+      payPeriodPreferenceHint: 'Choose 1 for calendar months, or 26 for a 26–25 period.',
       payPeriodPreferenceInvalid: 'Choose a whole-number day from 1 to 28.',
-      payPeriodPreviewDates: 'Sample current period: {{start}} – {{end}} ({{zone}})',
+      payPeriodPreviewDates: 'Pay period: {{start}} – {{end}}',
       payPeriodPreviewUnavailable: 'Cannot preview the period in this time zone.',
       payPeriodPreferenceSave: 'Save pay period preference',
       payPeriodPreferenceSaved: 'Your pay period start preference was saved on this device.',
       payPeriodPreferenceError: 'Could not read or save pay period preference',
       payPeriodPreferenceNotEnabled:
-        'Calendar-month reports remain available. When you choose day 2–28, a separate custom-period estimate appears only with verified pay and break sources. Unsupported profile transitions never show an amount.',
+        'Legacy calendar-month reports remain available. A raise or partial period may require a confirmed period base.',
       greeting: 'Your plan today',
       nextShift: 'Next day',
       shiftToday: "Today's shift",
@@ -1071,7 +1098,9 @@ const resources = {
       evening: 'Evening',
       night: 'Night',
       noPattern: 'No shift schedule yet.',
-      anchorDate: 'Cycle start date (YYYY-MM-DD)',
+      anchorDate: 'Cycle start date',
+      nativeChooseDate: 'Choose date',
+      nativeChooseMonth: 'Choose month',
       cycle: 'Shift cycle',
       addDay: 'Add day',
       removeDay: 'Remove last day',
@@ -1086,8 +1115,7 @@ const resources = {
       upcoming: 'Next 14 days',
       noRoutines: 'No routine rules yet.',
       reminderGlobalTitle: 'Local routine reminders',
-      reminderGlobalExplanation:
-        'Give routines an optional reminder time. Notification permission is requested only after tapping Enable; no internet or account is needed.',
+      reminderGlobalExplanation: 'Get reminders for your tasks.',
       reminderPermissionOn: 'Reminders enabled. Upcoming tasks are scheduled on this device.',
       reminderPermissionOff: 'Reminders are off; your checklists still work.',
       reminderPermissionDenied:
@@ -1095,7 +1123,7 @@ const resources = {
       enableReminders: 'Enable reminders',
       disableReminders: 'Disable reminders',
       reminderBestEffort:
-        'Up to 48 reminders are scheduled across 14 days (max 6 per day). The OS may delay delivery; these are not exact alarms.',
+        'Up to 48 upcoming tasks are scheduled, subject to device capacity. Open the app regularly.',
       reminderTimeTitle: 'Reminder time (HH:mm, optional)',
       reminderTimeHint:
         'Leave blank for no reminder. Clock time uses {{timeZone}}; ambiguous or nonexistent DST times are skipped.',
@@ -1109,7 +1137,7 @@ const resources = {
       historyIsPreserved: 'Action history remains after a routine is renamed or archived.',
       wasCompleted: 'Completed',
       wasUndone: 'Undone',
-      viewRoutineDate: 'Choose date (YYYY-MM-DD)',
+      viewRoutineDate: 'Choose date',
       showDate: 'Show date',
       manageRoutineRules: 'Manage routine rules',
       noRoutineRules: 'No routine rules yet.',
@@ -1151,9 +1179,9 @@ const resources = {
       backupRestoreRows:
         '{{count}} records imported. Notifications were switched off pending fresh consent. Native-device acceptance is not yet complete.',
       backupRestoreRejected: 'Restore rejected. Existing data remains protected.',
-      backupTitle: 'Encrypted local backup (first release)',
+      backupTitle: 'Encrypted backup',
       backupDescription:
-        'Encrypts your current SQLite v8 records with a fresh, random AES-256-GCM key. The file only leaves the app when you explicitly share it. The key is not in the file.',
+        'Back up your data. Keep the backup file and recovery key in a safe place.',
       backupCreate: 'Create encrypted backup',
       backupRecoveryWarning:
         'WARNING: Store this 64-character recovery key SECURELY and SEPARATELY from the encrypted file. Losing it makes the backup unrecoverable. Do not send the key in chats or share it.',
@@ -1163,9 +1191,9 @@ const resources = {
       backupHideKey: 'Hide recovery key',
       backupError: 'Failed to create backup',
       backupShareError: 'Unable to share encrypted file',
-      backupVerifyTitle: 'Select and verify backup (preview only)',
+      backupVerifyTitle: 'Check a backup',
       backupPreviewOnlyWarning:
-        'Choose a backup and enter its key to verify decryption, integrity, local schema compatibility and record counts. This phase never imports data or changes the existing SQLite database.',
+        'Choose a backup and enter its key. Checking it does not change your current data.',
       backupSelectFile: 'Choose encrypted .vdb file',
       backupSelected: 'Encrypted file selected. Enter its recovery key.',
       backupEnterKey: '64-character recovery key',
@@ -1219,7 +1247,7 @@ const resources = {
       earnExportFailed: 'Unable to share estimated report',
       earnSubtitle: 'Explainable earnings estimates based on your own records',
       earnChooseMonth: 'Reporting month',
-      earnMonth: 'Month (YYYY-MM)',
+      earnMonth: 'Choose month',
       earnViewMonth: 'View month',
       earnSafetyWarning:
         'Only your own reported work is used. No taxes, social insurance, official payslip, contract interpretation or employer approval is calculated.',
@@ -1227,20 +1255,22 @@ const resources = {
       earnHideProfileEditor: 'Hide profile form',
       earnImmutableProfileHint:
         'Profiles start on the first day of their effective month. Create a new profile for a later month instead of rewriting a historical one.',
-      earnEffectiveFrom: 'Effective date (YYYY-MM-01)',
+      earnEffectiveFrom: 'Effective month',
       earnModel: 'Pay model',
       earnModelHourly: 'Hourly rate',
       earnModelMonthly: 'Fixed monthly amount',
       earnCurrency: 'Currency (two decimal places)',
       earnHourlyRate: 'Pay per hour',
       earnMonthlyBase: 'Fixed full-month amount',
-      earnThresholdMinutes: 'Overtime threshold per period (minutes, optional)',
+      earnThresholdMinutes: 'Start overtime after how many minutes in this period?',
       earnThresholdPlaceholder: 'Blank means no overtime multiplier',
       earnThresholdWarning:
-        'You set the threshold and multiplier; no legal rate is automatically assumed.',
+        'Example: 180 hours = 10,800 minutes. Only logged actual work above this threshold is treated as overtime; no legal threshold is assumed.',
       earnOvertimeHourlyRate: 'Additional overtime hourly rate for fixed monthly model',
-      earnMultiplierNumerator: 'Multiplier numerator',
-      earnMultiplierDenominator: 'Multiplier denominator',
+      earnMultiplierNumerator: 'Multiplier top number',
+      earnMultiplierDenominator: 'Multiplier bottom number',
+      earnMultiplierHelp:
+        'Multiplier = top ÷ bottom: 3 ÷ 2 = 1.5x, 2 ÷ 1 = 2x. Only one rate applies to a period for now; regular versus holiday overtime is not yet classified.',
       earnSaveProfile: 'Save pay profile',
       earnProfileSaved: 'Pay profile saved.',
       earnProfileError: 'Could not save pay profile',
@@ -1289,7 +1319,8 @@ const resources = {
       setupSubtitle: 'Tap a cycle day to change its shift.',
       scheduleZone: 'Schedule time zone: {{zone}}',
       shiftTypes: 'Shift types and hours',
-      shiftTypesHint: 'Edit names, hours and breaks. Tap a cycle day to change its shift type.',
+      shiftTypesHint:
+        'Edit names, hours and breaks. Tap a cycle day to change its shift type; unused types can be deleted.',
       shiftName: 'Shift name',
       startTime: 'Start',
       endTime: 'End',
@@ -1297,6 +1328,14 @@ const resources = {
       restDay: 'Non-working day',
       addShift: 'Add shift',
       addRest: 'Add day off',
+      deleteShiftType: 'Delete this type',
+      deleteShiftTypeTitle: 'Remove shift type',
+      deleteShiftTypeConfirm: 'Remove {{name}}? This is applied when you tap Save.',
+      deleteShiftTypeInUse:
+        'First replace cycle days that use this type with another shift or day off and clear any date overrides, then delete it.',
+      deleteShiftTypeReferenced:
+        'Saved routines or date overrides still reference this type. Remove those links first.',
+      deleteShiftTypeFailed: 'Shift type could not be removed. Check its references.',
       overnightHint:
         'If the end time is at or before the start, the shift ends next day; equal hours mean a 24-hour shift.',
       customName: 'New shift',
@@ -1318,6 +1357,10 @@ const resources = {
       dayNote: 'Optional note',
       restoreCycle: 'Restore repeating cycle',
       hoursAndMinutes: '{{hours}}h {{minutes}}m{{seconds}}',
+      plannedWorkDuration: 'Planned work: {{duration}}',
+      plannedBreakShort: 'Break: {{minutes}} min',
+      showWorkDetails: 'Work details',
+      hideWorkDetails: 'Hide work details',
       wallClockDuration: 'Scheduled wall-clock duration: {{duration}}',
       actualElapsedTime: 'Elapsed time by time zone: {{duration}}',
       unpaidBreakNotDeducted: 'Planned break: {{breakMinutes}} min (not deducted)',
@@ -1349,6 +1392,10 @@ const resources = {
       scheduleTimeZoneTitle: 'Schedule time zone',
       currentTimeZone: 'Stored schedule zone: {{zone}}',
       timeZoneIdentifier: 'IANA time zone',
+      chooseTimeZone: 'Choose city or time zone',
+      timeZoneSearch: 'Search city or region',
+      noTimeZones: 'No matching cities found.',
+      deviceTimeZone: 'Device time zone',
       zoneChangeWarning:
         'Changing the schedule zone changes planned UTC times. Past actual work records are unchanged.',
       changeTimeZone: 'Change schedule time zone',
@@ -1372,7 +1419,7 @@ const resources = {
       actualRecordingZone: 'Check-in and check-out time zone: {{timeZone}}',
       actualStartClock: 'Actual start (HH:mm)',
       actualEndClock: 'Actual end (HH:mm)',
-      actualEndDate: 'Actual end date (YYYY-MM-DD)',
+      actualEndDate: 'End date',
       actualBreak: 'Actual break (min)',
       actualNote: 'Work note',
       actualRepeatedTime: '{{boundary}} occurs twice. Choose the intended occurrence.',
